@@ -62,7 +62,8 @@ public class BehaviorAnalyzer {
                     // Travel distance legitimately jumps with elytra or vehicles, so it is only recorded.
                     if (z < zLimit || metric.equals("distance") || !plugin.isEnabled()) return;
                     Bukkit.getScheduler().runTask(plugin, () -> {
-                        if (player.isOnline()) {
+                        // A delayed database result must not write into a state object from an old session.
+                        if (player.isOnline() && engine.isCurrent(player, state)) {
                             engine.flag(player, state, AnomalyType.BASELINE_DEVIATION, String.format(Locale.ROOT,
                                     "%s=%.0f per minute, z=%.1f", metric, value, z));
                         }
