@@ -166,9 +166,11 @@ public class DatabaseManager implements AutoCloseable {
                             "jdbc:sqlite:" + databaseFile.getAbsolutePath());
                          Statement setup = backupConnection.createStatement()) {
                         setup.execute("PRAGMA busy_timeout=10000");
-                        try (PreparedStatement statement = backupConnection.prepareStatement("VACUUM INTO ?")) {
-                            statement.setString(1, target.getAbsolutePath());
-                            statement.execute();
+                        // SQLite's VACUUM INTO grammar does not accept a JDBC bind marker here.
+                        // Escape the path as a SQL string literal before executing it.
+                        String escapedPath = target.getAbsolutePath().replace("'", "''");
+                        try (Statement statement = backupConnection.createStatement()) {
+                            statement.execute("VACUUM INTO '" + escapedPath + "'");
                         }
                     }
                     File[] backups = directory.listFiles((dir, name) ->
