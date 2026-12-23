@@ -18,8 +18,8 @@ import java.util.function.Consumer;
 class PageRenderer {
     private static final int[] LIST_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
     // Main navigation stays intentionally small; detection categories open from the overview cards.
-    private static final Tab[] NAVIGATION = {Tab.OVERVIEW, Tab.EVIDENCE, Tab.HISTORY};
-    private static final int[] NAVIGATION_SLOTS = {46, 47, 48};
+    private static final Tab[] NAVIGATION = {Tab.OVERVIEW, Tab.EVIDENCE, Tab.HISTORY, Tab.RISK, Tab.ALTS, Tab.REPORTS};
+    private static final int[] NAVIGATION_SLOTS = {46, 47, 48, 50, 51, 52};
 
     private final GuiManager gui;
     private final ConfigurationManager config;
@@ -70,14 +70,18 @@ class PageRenderer {
         for (int slot = 0; slot < 9; slot++) menu.inventory.setItem(slot, filler);
         for (int slot = 45; slot < 54; slot++) menu.inventory.setItem(slot, filler);
         menu.inventory.setItem(4, head(menu));
+        set(menu, 0, "AMETHYST_SHARD", "&d&l✦ PCS", List.of("&8PlayerCHEATSstats", "&7Monitoring dashboard"));
+        set(menu, 2, "PURPLE_STAINED_GLASS_PANE", "&d&l" + t("dashboard"), List.of("&8" + t("tab." + menu.view.tab())));
+        set(menu, 6, "ENDER_EYE", "&5&l" + t("live-analysis"), List.of("&8" + t("not-proof")));
+        set(menu, 8, "LIGHTNING_ROD", "&d&l" + t("signals"), List.of("&8" + t("evidence-count", menu.data.evidence().size())));
         var profile = menu.data.profile();
         boolean online = Bukkit.getPlayer(profile.uuid()) != null;
         set(menu, 1, online ? "LIME_DYE" : "GRAY_DYE",
                 (online ? "&a● " : "&8● ") + t(online ? "online" : "offline"),
                 List.of("&8" + profile.name()));
-        set(menu, 3, "CLOCK", "&b" + t("playtime", Format.duration(profile.playtime())),
+        set(menu, 3, "CLOCK", accent() + t("playtime", Format.duration(profile.playtime())), 
                 List.of(t("sessions", profile.sessions())));
-        set(menu, 5, "CALENDAR", "&b" + t("last-join", Format.date(profile.lastJoin())),
+        set(menu, 5, "CALENDAR", accent() + t("last-join", Format.date(profile.lastJoin())), 
                 List.of(t("first-join", Format.date(profile.firstJoin()))));
         set(menu, 7, "PAPER", "&b" + t("observations", menu.data.score().observations()),
                 List.of(t("evidence-count", menu.data.evidence().size())));
@@ -96,7 +100,7 @@ class PageRenderer {
 
     private void navigation(Menu menu, int slot, Tab tab) {
         boolean active = menu.view.tab() == tab;
-        String prefix = active ? "&b&l◆ " : "&7";
+        String prefix = active ? accent() + "&l◆ " : "&7";
         button(menu, slot, tab.icon, prefix + t("tab." + tab),
                 List.of(active ? t("current-tab") : t("open-tab")),
                 click -> gui.show(menu, Menu.View.of(tab), true));
@@ -134,12 +138,15 @@ class PageRenderer {
         lore.add(t("updated", Format.date(score.calculatedAt())));
         lore.add(t("not-proof"));
         String label = score.score() > 80 ? "&c&lCHEATER • " : "";
-        set(menu, slot, level.pane(), level.color() + "&l" + label + t("css") + " " + score.score() + "%", lore);
+        if (score.score() > 80) lore.add(0, Format.bar(score.score(), "&c"));
+        set(menu, slot, level.pane(), (score.score() > 80 ? "&c&l" : level.color() + "&l")
+                + label + t("css") + " " + score.score() + "%", lore);
     }
 
     private void categoryCard(Menu menu, int slot, Category category) {
         CategoryScore score = menu.data.score().categories().get(category);
         List<String> lore = scoreLore(score.score(), score.confidence(), score.observations());
+        lore.add(Format.bar(score.score(), level(score.score()).color()));
         lore.add(t("evidence-count", score.evidenceCount()));
         lore.add(t("open"));
         Tab tab = Tab.of(category);
@@ -153,7 +160,7 @@ class PageRenderer {
 
         // Three key numbers first, then six compact category shortcuts.
         set(menu, 11, "EXPERIENCE_BOTTLE", accent() + t("confidence", score.confidence()),
-                List.of(Format.bar(score.confidence(), accent())));
+                List.of(Format.bar(score.confidence(), accent()), t("observations", score.observations())));
         mainScore(menu, 13);
         set(menu, 15, "ENDER_EYE", accent() + t("observations", score.observations()),
                 List.of(t("evidence-count", data.evidence().size())));
@@ -234,9 +241,13 @@ class PageRenderer {
 
     private void evidenceItem(Menu menu, int slot, Evidence e) {
         Level level = level(Format.percent(e.severity()));
-        button(menu, slot, "BOOK", level.color() + config.text("anomaly." + e.type()), List.of(
+        int severity = Format.percent(e.severity());
+        int quality = Format.percent(e.quality());
+        button(menu, slot, level.pane(), level.color() + "&l" + config.text("anomaly." + e.type()), List.of(
+                        Format.bar(severity, level.color()),
                         t("category", config.text("category." + e.category())),
-                        t("severity", Format.percent(e.severity())),
+                        t("severity", severity),
+                        Format.bar(quality, accent()),
                         t("time", Format.date(e.time())),
                         t("open")),
                 click -> gui.show(menu, new Menu.View(Tab.DETAIL, 0, null, false, 0, e.id()), true));
