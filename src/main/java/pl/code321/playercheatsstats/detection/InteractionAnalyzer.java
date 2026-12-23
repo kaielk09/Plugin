@@ -2,6 +2,7 @@ package pl.code321.playercheatsstats.detection;
 
 import com.cryptomorin.xseries.XAttribute;
 import org.bukkit.block.Block;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import pl.code321.playercheatsstats.config.ConfigurationManager;
 import pl.code321.playercheatsstats.model.AnomalyType;
@@ -15,6 +16,7 @@ public class InteractionAnalyzer {
     private final int maxCrystalUses;
     private final int maxAnchorUses;
     private final double rangeTolerance;
+    private final long totemReplaceWindowMs;
 
     InteractionAnalyzer(DetectionEngine engine, ConfigurationManager config) {
         this.engine = engine;
@@ -22,6 +24,8 @@ public class InteractionAnalyzer {
         this.maxCrystalUses = Math.max(3, (int) config.threshold("max-crystal-uses-per-2s", 8));
         this.maxAnchorUses = Math.max(3, (int) config.threshold("max-anchor-uses-per-2s", 8));
         this.rangeTolerance = Math.max(0.1, Math.min(1.0, config.threshold("interaction-range-tolerance", 0.75)));
+        this.totemReplaceWindowMs = Math.max(250L, Math.min(3000L,
+                (long) config.threshold("totem-replace-window-ms", 1500)));
     }
 
     public void place(Player player) {
@@ -107,6 +111,7 @@ public class InteractionAnalyzer {
         if (state == null || !engine.enabled(Category.COMBAT)) return;
         state.observe(Category.COMBAT);
         long now = System.currentTimeMillis();
+        state.lastTotemPopAt = now;
         state.totemPops.addLast(now);
         PlayerState.trim(state.totemPops, now, 30_000);
         if (state.totemPops.size() >= 3) {
@@ -114,6 +119,35 @@ public class InteractionAnalyzer {
                     "3 lub więcej aktywacji totemu w 30 s; może wynikać z intensywnej walki, AutoTotem nie jest potwierdzony");
             state.totemPops.clear();
         }
+    }
+
+    /**
+     * Detects a fast server-visible offhand totem replacement after a pop.
+     * This is a timing signal only: a manual hotkey swap can produce the same event.
+     */
+    public void totemSwap(Player player, Material itemMovedToOffhand) {
+        PlayerState state = engine.state(player);
+        if (state == null || !engine.enabled(Category.COMBAT)
+                || itemMovedToOffhand != Material.TOTEM_OF_UNDYING) return;
+        long now = System.currentTimeMillis();
+        if (!isFastTotemReplacement(now, state.lastTotemPopAt, totemReplaceWindowMs)) return;
+
+        long elapsed = now - state.lastTotemPopAt;
+        state.lastTotemPopAt = 0;
+        state.fastTotemReplacements.addLast(now);
+        PlayerState.trim(state.fastTotemReplacements, now, 60_000);
+        if (state.fastTotemReplacements.size() >= 2) {
+            engine.flag(player, state, AnomalyType.TOTEM_REPLACE_FAST,
+                    "Co najmniej 2 razy zastąpiono totem w drugiej ręce w czasie do "
+                            + totemReplaceWindowMs + " ms po aktywacji; ostatni czas: "
+                            + elapsed + " ms; może to być ręczna szybka zamiana, nie dowód AutoTotem");
+            state.fastTotemReplacements.clear();
+        }
+    }
+
+    static boolean isFastTotemReplacement(long now, long lastPop, long windowMs) {
+        long elapsed = now - lastPop;
+        return lastPop > 0 && elapsed >= 0 && elapsed <= windowMs;
     }
 
     public void inventoryClick(Player player) {
