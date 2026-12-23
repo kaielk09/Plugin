@@ -223,14 +223,20 @@ class PageRenderer {
     }
 
     private void risk(Menu menu) {
+        set(menu, 9, "COMPASS", "&b&l" + t("risk-overview"),
+                List.of(t("risk-subtitle")));
         mainScore(menu, 13);
         int[] slots = {10, 11, 12, 14, 15, 16};
         for (int i = 0; i < slots.length; i++) categoryCard(menu, slots[i], Category.values()[i]);
+        set(menu, 18, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("highest-signals"),
+                List.of(t("highest-signals-hint")));
         var top = menu.data.evidence().stream()
                 .sorted(Comparator.comparingDouble((Evidence e) -> e.severity() * e.quality()).reversed()
                         .thenComparing(Comparator.comparingLong(Evidence::time).reversed()))
                 .limit(3).toList();
         for (int i = 0; i < top.size(); i++) evidenceItem(menu, 19 + i, top.get(i));
+        set(menu, 22, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("recent-signals"),
+                List.of(t("recent-signals-hint")));
         var recent = menu.data.evidence().stream().limit(3).toList();
         for (int i = 0; i < recent.size(); i++) evidenceItem(menu, 23 + i, recent.get(i));
         chart(menu, 27, -1);
