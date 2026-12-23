@@ -23,6 +23,7 @@ public class PlayerState {
     final Deque<Long> swings = new ArrayDeque<>();
     final Deque<Long> attackIntervals = new ArrayDeque<>();
     final Deque<Long> reachHits = new ArrayDeque<>();
+    UUID reachTarget;
     final Deque<Long> recentHits = new ArrayDeque<>();
     final Set<UUID> recentTargets = new HashSet<>();
     long lastAttack;
