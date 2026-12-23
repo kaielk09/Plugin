@@ -334,6 +334,9 @@ class PageRenderer {
         button(menu, 32, "PAPER", "&6&l" + t("ai-open"),
                 List.of(t("ai-description"), "&7Analiza lokalna Java; bez GPU i zewnętrznego API."),
                 click -> gui.analyze(menu, e));
+        if (menu.aiResultMaterial != null && menu.aiResultTitle != null) {
+            set(menu, 41, menu.aiResultMaterial, menu.aiResultTitle, menu.aiResultLore);
+        }
     }
 
     private void notifyViewer(Menu menu, String key) {
