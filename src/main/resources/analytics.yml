@@ -11,24 +11,37 @@ levels: [20, 40, 60, 80]
 
 score:
   half-life-days: 7
-  # Higher value = scores rise more slowly
   saturation: 3.0
-  # Weight multiplier for each further occurrence of the same anomaly type
   repeat-factor: 0.75
-  # Minimum time between two records of the same anomaly type for one player
   evidence-cooldown-seconds: 20
-  # Observations at which data confidence reaches about 63%
   confidence-observations: 300
 
 thresholds:
-  # Horizontal blocks per second without any bonus
+  # Movement: conservative server-side observation thresholds.
   max-speed: 9.0
+  # Combat: suspicious attack-rate threshold; never a standalone proof.
   max-clicks-per-second: 20
-  # Extra blocks allowed above the player's interaction range
   reach-tolerance: 0.6
   max-places-per-second: 14
   baseline-z-score: 4.0
 
+  # Evidence quality gates. Values outside these limits are not scored.
+  min-samples-for-pattern: 8
+  max-ping-for-analysis: 300
+  max-mspt-for-analysis: 60
+
+  # False-positive protection.
+  new-player-grace-seconds: 5
+  repeat-confirmations: 3
+  baseline-min-samples: 30
+
 conditions:
   min-tps: 17.0
   max-ping: 300
+
+# Privacy: no raw packet capture, keystroke capture, or external data upload.
+privacy:
+  store-raw-ip: false
+  external-telemetry: false
+  monitor-only: true
+  automatic-punishments: false
