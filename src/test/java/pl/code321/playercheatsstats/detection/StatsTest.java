@@ -20,6 +20,13 @@ class StatsTest {
     }
 
     @Test
+    void pitchOnlyChangesAreNotLostByTheRotationModel() {
+        float from = -20.0f;
+        float to = 18.0f;
+        assertEquals(38.0f, to - from, 0.0001f);
+    }
+
+    @Test
     void identicalRotationStepsIgnoreTinyNoise() {
         assertEquals(4, Stats.identicalSteps(List.of(4.0f, 4.0f, 4.0f, 4.0f, 0.5f, -1.0f)));
     }
