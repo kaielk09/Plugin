@@ -34,7 +34,7 @@ class PageRenderer {
     }
 
     private String accent() {
-        return config.main().getString("gui.accent-color", "&b");
+        return config.main().getString("gui.accent-color", "&6");
     }
 
     private Level level(int score) {
@@ -70,10 +70,10 @@ class PageRenderer {
         for (int slot = 0; slot < 9; slot++) menu.inventory.setItem(slot, filler);
         for (int slot = 45; slot < 54; slot++) menu.inventory.setItem(slot, filler);
         menu.inventory.setItem(4, head(menu));
-        set(menu, 0, "AMETHYST_SHARD", "&d&l✦ PCS", List.of("&8PlayerCHEATSstats", "&7Monitoring dashboard"));
-        set(menu, 2, "PURPLE_STAINED_GLASS_PANE", "&d&l" + t("dashboard"), List.of("&8" + t("tab." + menu.view.tab())));
-        set(menu, 6, "ENDER_EYE", "&5&l" + t("live-analysis"), List.of("&8" + t("not-proof")));
-        set(menu, 8, "LIGHTNING_ROD", "&d&l" + t("signals"), List.of("&8" + t("evidence-count", menu.data.evidence().size())));
+        set(menu, 0, "IRON_INGOT", "&6&lPCS", List.of("&8PlayerCHEATSstats", "&7Monitoring dashboard"));
+        set(menu, 2, "GRAY_STAINED_GLASS_PANE", "&6&l" + t("dashboard"), List.of("&8" + t("tab." + menu.view.tab())));
+        set(menu, 6, "ENDER_EYE", "&6&l" + t("live-analysis"), List.of("&8" + t("not-proof")));
+        set(menu, 8, "LIGHTNING_ROD", "&6&l" + t("signals"), List.of("&8" + t("evidence-count", menu.data.evidence().size())));
         var profile = menu.data.profile();
         boolean online = Bukkit.getPlayer(profile.uuid()) != null;
         set(menu, 1, online ? "LIME_DYE" : "GRAY_DYE",
@@ -83,7 +83,7 @@ class PageRenderer {
                 List.of(t("sessions", profile.sessions())));
         set(menu, 5, "CALENDAR", accent() + t("last-join", Format.date(profile.lastJoin())), 
                 List.of(t("first-join", Format.date(profile.firstJoin()))));
-        set(menu, 7, "PAPER", "&b" + t("observations", menu.data.score().observations()),
+        set(menu, 7, "PAPER", "&6" + t("observations", menu.data.score().observations()),
                 List.of(t("evidence-count", menu.data.evidence().size())));
 
         for (int i = 0; i < NAVIGATION.length; i++) navigation(menu, NAVIGATION_SLOTS[i], NAVIGATION[i]);
@@ -137,7 +137,7 @@ class PageRenderer {
         List<String> lore = scoreLore(score.score(), score.confidence(), score.observations());
         lore.add(t("updated", Format.date(score.calculatedAt())));
         lore.add(t("not-proof"));
-        String label = score.score() > 80 ? "&c&lCHEATER • " : "";
+        String label = score.score() > 80 ? "&c&lHIGH RISK • " : "";
         if (!lore.isEmpty()) lore.set(0, Format.bar(score.score(), score.score() > 80 ? "&c" : level.color()));
         set(menu, slot, level.pane(), (score.score() > 80 ? "&c&l" : level.color() + "&l")
                 + label + t("css") + " " + score.score() + "%", lore);
@@ -168,7 +168,7 @@ class PageRenderer {
         int[] slots = {20, 21, 22, 23, 24, 25};
         for (int i = 0; i < slots.length; i++) categoryCard(menu, slots[i], Category.values()[i]);
 
-        set(menu, 29, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("latest"),
+        set(menu, 29, "GRAY_STAINED_GLASS_PANE", "&6&l" + t("latest"),
                 List.of(t("latest-hint")));
         if (data.evidence().isEmpty()) {
             set(menu, 31, "GRAY_DYE", accent() + t("latest"), List.of(t("none")));
@@ -198,41 +198,41 @@ class PageRenderer {
 
     private void category(Menu menu, Category category) {
         CategoryScore score = menu.data.score().categories().get(category);
-        set(menu, 10, "BOOK", "&b&l" + config.text("category." + category),
+        set(menu, 10, "BOOK", "&6&l" + config.text("category." + category),
                 List.of(t("category-detail-hint")));
         set(menu, 12, level(score.score()).pane(), level(score.score()).color() + "&l" + t("css") + " " + score.score() + "%",
                 scoreLore(score.score(), score.confidence(), score.observations()));
-        set(menu, 14, "EXPERIENCE_BOTTLE", "&b" + t("analysis-confidence"),
+        set(menu, 14, "EXPERIENCE_BOTTLE", "&6" + t("analysis-confidence"),
                 List.of(Format.bar(score.confidence(), accent()), t("observations", score.observations())));
-        set(menu, 16, "WRITABLE_BOOK", "&b" + t("evidence-count", score.evidenceCount()),
+        set(menu, 16, "WRITABLE_BOOK", "&6" + t("evidence-count", score.evidenceCount()),
                 List.of(t("all-evidence"), t("open")));
         menu.actions.put(16, click -> gui.show(menu,
                 new Menu.View(Tab.EVIDENCE, 0, category, false, 0, 0), true));
 
         var own = menu.data.evidence().stream().filter(e -> e.category() == category).limit(7).toList();
-        set(menu, 18, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("latest"),
+        set(menu, 18, "GRAY_STAINED_GLASS_PANE", "&6&l" + t("latest"),
                 List.of(t("recent-category-hint")));
         if (own.isEmpty()) set(menu, 22, "GRAY_DYE", accent() + t("latest"), List.of(t("none")));
         for (int i = 0; i < own.size(); i++) evidenceItem(menu, 19 + i, own.get(i));
-        set(menu, 26, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("score-history"),
+        set(menu, 26, "GRAY_STAINED_GLASS_PANE", "&6&l" + t("score-history"),
                 List.of(t("score-history-hint")));
         chart(menu, 27, category.ordinal());
     }
 
     private void risk(Menu menu) {
-        set(menu, 9, "COMPASS", "&b&l" + t("risk-overview"),
+        set(menu, 9, "COMPASS", "&6&l" + t("risk-overview"),
                 List.of(t("risk-subtitle")));
         mainScore(menu, 13);
         int[] slots = {10, 11, 12, 14, 15, 16};
         for (int i = 0; i < slots.length; i++) categoryCard(menu, slots[i], Category.values()[i]);
-        set(menu, 18, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("highest-signals"),
+        set(menu, 18, "GRAY_STAINED_GLASS_PANE", "&6&l" + t("highest-signals"),
                 List.of(t("highest-signals-hint")));
         var top = menu.data.evidence().stream()
                 .sorted(Comparator.comparingDouble((Evidence e) -> e.severity() * e.quality()).reversed()
                         .thenComparing(Comparator.comparingLong(Evidence::time).reversed()))
                 .limit(3).toList();
         for (int i = 0; i < top.size(); i++) evidenceItem(menu, 19 + i, top.get(i));
-        set(menu, 22, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("recent-signals"),
+        set(menu, 22, "GRAY_STAINED_GLASS_PANE", "&6&l" + t("recent-signals"),
                 List.of(t("recent-signals-hint")));
         var recent = menu.data.evidence().stream().limit(3).toList();
         for (int i = 0; i < recent.size(); i++) evidenceItem(menu, 23 + i, recent.get(i));
@@ -269,7 +269,7 @@ class PageRenderer {
     }
 
     private void evidenceList(Menu menu) {
-        set(menu, 9, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("evidence"),
+        set(menu, 9, "GRAY_STAINED_GLASS_PANE", "&6&l" + t("evidence"),
                 List.of(t("evidence-subtitle", menu.data.evidence().size())));
         var view = menu.view;
         var entries = new ArrayList<>(menu.data.evidence().stream()
@@ -294,7 +294,7 @@ class PageRenderer {
             set(menu, 13, "GRAY_DYE", t("none"), List.of());
             return;
         }
-        set(menu, 10, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("evidence-detail"),
+        set(menu, 10, "GRAY_STAINED_GLASS_PANE", "&6&l" + t("evidence-detail"),
                 List.of(t("detail-subtitle")));
         set(menu, 13, "WRITTEN_BOOK", level(Format.percent(e.severity())).color() + "&l"
                 + config.text("anomaly." + e.type()), List.of(t("id", e.id()), t("time", Format.date(e.time())),
@@ -318,7 +318,7 @@ class PageRenderer {
 
     private void history(Menu menu) {
         int mode = menu.view.mode();
-        set(menu, 9, "CLOCK", "&b&l" + t("history"),
+        set(menu, 9, "CLOCK", "&6&l" + t("history"),
                 List.of(t("history-subtitle")));
         if (mode == 0) {
             paginate(menu, menu.data.sessions(), (slot, s) -> set(menu, slot, "CLOCK", accent() + t("session"),
@@ -336,7 +336,7 @@ class PageRenderer {
     }
 
     private void alts(Menu menu) {
-        set(menu, 9, "NAME_TAG", "&b&l" + t("alts"),
+        set(menu, 9, "NAME_TAG", "&6&l" + t("alts"),
                 List.of(t("alts-subtitle", menu.data.alts().size()), t("alt-note")));
         if (!config.privacy().getBoolean("alt-analysis", true)) {
             set(menu, 13, "BARRIER", t("alt-disabled"), List.of());
@@ -362,9 +362,9 @@ class PageRenderer {
     }
 
     private void reports(Menu menu) {
-        set(menu, 9, "PAPER", "&b&l" + t("reports"),
+        set(menu, 9, "PAPER", "&6&l" + t("reports"),
                 List.of(t("reports-subtitle", menu.data.reports().size())));
-        button(menu, 8, "WRITABLE_BOOK", "&b&l" + t("generate"),
+        button(menu, 8, "WRITABLE_BOOK", "&6&l" + t("generate"),
                 List.of(t("report-folder"), t("report-generate-hint")), click -> gui.report(menu));
         var names = menu.data.reports();
         if (names.isEmpty()) {
