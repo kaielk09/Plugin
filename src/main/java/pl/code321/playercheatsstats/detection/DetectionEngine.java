@@ -9,10 +9,13 @@ import pl.code321.playercheatsstats.evidence.EvidenceManager;
 import pl.code321.playercheatsstats.model.AnomalyType;
 import pl.code321.playercheatsstats.model.Category;
 import pl.code321.playercheatsstats.player.PlayerManager;
+import pl.code321.playercheatsstats.replay.ReplayManager;
 
 import java.util.*;
 
 public class DetectionEngine {
+    private final JavaPlugin plugin;
+    private final ReplayManager replays;
     private final ConfigurationManager config;
     private final PlayerManager players;
     private final EvidenceManager evidence;
@@ -27,7 +30,9 @@ public class DetectionEngine {
     private final BehaviorAnalyzer behavior;
 
     public DetectionEngine(JavaPlugin plugin, ConfigurationManager config, PlayerManager players,
-                           EvidenceManager evidence, BaselineManager baselines) {
+                           EvidenceManager evidence, BaselineManager baselines, ReplayManager replays) {
+        this.plugin = plugin;
+        this.replays = replays;
         this.config = config;
         this.players = players;
         this.evidence = evidence;
@@ -66,6 +71,7 @@ public class DetectionEngine {
     }
 
     public void quit(UUID uuid) {
+        replays.quit(uuid);
         PlayerState state = states.remove(uuid);
         if (state == null) return;
         flush(state);
@@ -107,8 +113,15 @@ public class DetectionEngine {
         double factor = conditions.quality(player);
         if (factor <= 0) return;
         state.minuteDirty = true;
-        evidence.record(player.getUniqueId(), type, type.quality() * factor,
-                details + "; " + conditions.describe(player), System.currentTimeMillis());
+        UUID playerId = player.getUniqueId();
+        long detectedAt = System.currentTimeMillis();
+        String replayContext = details + "; " + conditions.describe(player);
+        evidence.record(playerId, type, type.quality() * factor, replayContext, detectedAt)
+                .thenAccept(accepted -> {
+                    if (!Boolean.TRUE.equals(accepted) || !plugin.isEnabled()) return;
+                    Bukkit.getScheduler().runTask(plugin,
+                            () -> replays.capture(playerId, type.name(), replayContext, detectedAt));
+                });
     }
 
     public MovementAnalyzer movement() {
