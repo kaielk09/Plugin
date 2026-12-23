@@ -34,6 +34,7 @@ public class PlayerState {
     long lastAttack;
 
     final Deque<Float> yawSteps = new ArrayDeque<>();
+    final Deque<Float> pitchSteps = new ArrayDeque<>();
     final Deque<Long> snaps = new ArrayDeque<>();
     long lastSnap;
     int lockedHits;
