@@ -12,6 +12,13 @@ on:
 permissions:
   contents: write
 
+# Several rapid source commits should not run competing JAR publishers.
+# The newest commit gets the final build and artifact; this avoids concurrent
+# commits trying to push dist/PlayerCHEATSstats.jar to main at the same time.
+concurrency:
+  group: playercheatsstats-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
