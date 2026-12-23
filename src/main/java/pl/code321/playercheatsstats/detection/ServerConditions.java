@@ -28,7 +28,7 @@ public class ServerConditions {
     }
 
     public String describe(Player player) {
-        return String.format(java.util.Locale.ROOT, "ping=%dms tps=%.1f mspt=%.1f",
+        return String.format(java.util.Locale.ROOT, "Ping: %d ms; TPS: %.1f; czas ticka: %.1f ms",
                 player.getPing(), Bukkit.getTPS()[0], Bukkit.getAverageTickTime());
     }
 }
