@@ -75,7 +75,7 @@ public class GuiManager implements Listener {
         players.load(menu.target).whenComplete((data, error) -> sync(() -> {
             menu.busy = false;
             // The viewer may have closed or replaced this panel while the data was loading.
-            if (error != null || data.isEmpty()
+            if (error != null || data.isEmpty() || !viewer.isOnline() || !viewer.hasPermission(PERMISSION)
                     || viewer.getOpenInventory().getTopInventory().getHolder(false) != menu) return;
             menu.data = data.get();
             renderer.render(menu);
