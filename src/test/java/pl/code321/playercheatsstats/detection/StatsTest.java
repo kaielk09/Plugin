@@ -1,0 +1,26 @@
+package pl.code321.playercheatsstats.detection;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class StatsTest {
+    @Test
+    void yawDeltaUsesShortestPathAcrossWraparound() {
+        assertEquals(2.0f, Stats.yawDelta(179f, -179f), 0.0001f);
+        assertEquals(-2.0f, Stats.yawDelta(-179f, 179f), 0.0001f);
+    }
+
+    @Test
+    void variationIsHighForInsufficientDataAndZeroMean() {
+        assertEquals(1.0, Stats.variation(List.of(10)), 0.0001);
+        assertEquals(1.0, Stats.variation(List.of(0, 0)), 0.0001);
+    }
+
+    @Test
+    void identicalRotationStepsIgnoreTinyNoise() {
+        assertEquals(4, Stats.identicalSteps(List.of(4.0f, 4.0f, 4.0f, 4.0f, 0.5f, -1.0f)));
+    }
+}
