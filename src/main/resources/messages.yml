@@ -44,7 +44,7 @@ pl:
     online: '&aOnline'
     offline: '&8Offline'
     status: '&7Status: {0}'
-    css: 'WYNIK PODEJRZEŃ'
+    css: 'CSS'
     not-proof: '&8Poziom anomalii, nie dowód winy'
     confidence: '&7Pewność analizy: &f{0}%'
     low-confidence: '&cMała pewność: za mało danych'
