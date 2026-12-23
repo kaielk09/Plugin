@@ -249,6 +249,7 @@ class PageRenderer {
                         t("severity", severity),
                         Format.bar(quality, accent()),
                         t("time", Format.date(e.time())),
+                        t("not-proof"),
                         t("open")),
                 click -> gui.show(menu, new Menu.View(Tab.DETAIL, 0, null, false, 0, e.id()), true));
     }
@@ -298,7 +299,7 @@ class PageRenderer {
                 List.of(t("detail-subtitle")));
         set(menu, 13, "WRITTEN_BOOK", level(Format.percent(e.severity())).color() + "&l"
                 + config.text("anomaly." + e.type()), List.of(t("id", e.id()), t("time", Format.date(e.time())),
-                t("category", config.text("category." + e.category())), "&8" + e.uuid()));
+                t("category", config.text("category." + e.category())), t("not-proof"), "&8" + e.uuid()));
         set(menu, 20, "REDSTONE", level(Format.percent(e.severity())).color() + "&l" + t("severity", Format.percent(e.severity())),
                 List.of(Format.bar(Format.percent(e.severity()), level(Format.percent(e.severity())).color())));
         set(menu, 21, "SPYGLASS", accent() + "&l" + t("quality", Format.percent(e.quality())),
