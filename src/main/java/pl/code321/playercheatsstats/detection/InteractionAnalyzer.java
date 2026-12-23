@@ -28,7 +28,7 @@ public class InteractionAnalyzer {
         state.places.addLast(now);
         PlayerState.trim(state.places, now, 2000);
         if (state.places.size() > maxPlaces * 2) {
-            engine.flag(player, state, AnomalyType.PLACE_RATE, "blocks=" + state.places.size() + " in 2s");
+            engine.flag(player, state, AnomalyType.PLACE_RATE, "Postawiono " + state.places.size() + " bloków w ciągu 2 sekund");
             state.places.clear();
         }
     }
@@ -44,7 +44,7 @@ public class InteractionAnalyzer {
         if (interval > 20 && interval < 160) {
             PlayerState.push(state.interactIntervals, interval, 40);
             if (state.interactIntervals.size() == 40 && Stats.variation(state.interactIntervals) < 0.03) {
-                engine.flag(player, state, AnomalyType.REGULAR_INTERACTION, "40 equal intervals below 160ms");
+                engine.flag(player, state, AnomalyType.REGULAR_INTERACTION, "40 niemal równych odstępów między interakcjami, każdy krótszy niż 160 ms");
                 state.interactIntervals.clear();
             }
         }
@@ -55,7 +55,7 @@ public class InteractionAnalyzer {
         double allowed = range + 1.8 + Math.min(1.5, player.getPing() / 200.0);
         if (distance > allowed) {
             engine.flag(player, state, AnomalyType.FAR_INTERACTION, String.format(Locale.ROOT,
-                    "distance=%.2f allowed=%.2f block=%s", distance, allowed, block.getType()));
+                    "Odległość od bloku: %.2f; dozwolony zasięg: %.2f; blok: %s", distance, allowed, block.getType()));
         }
     }
 
@@ -67,7 +67,7 @@ public class InteractionAnalyzer {
         state.clicks.addLast(now);
         PlayerState.trim(state.clicks, now, 2000);
         if (state.clicks.size() > 50) {
-            engine.flag(player, state, AnomalyType.FAST_INVENTORY, "clicks=" + state.clicks.size() + " in 2s");
+            engine.flag(player, state, AnomalyType.FAST_INVENTORY, "Wykonano " + state.clicks.size() + " kliknięć w ekwipunku w ciągu 2 sekund");
             state.clicks.clear();
         }
     }
