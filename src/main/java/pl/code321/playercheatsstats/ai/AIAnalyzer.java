@@ -26,7 +26,6 @@ public final class AIAnalyzer {
         DAMAGE_RECEIVED,
         INVENTORY_ACTION,
         HOTBAR_SLOT_CHANGE,
-        DAMAGE_RECEIVED,
         ENTITY_ATTACK,
         PLAYER_SWING,
         BLOCK_INTERACTION,
@@ -113,6 +112,10 @@ public final class AIAnalyzer {
             Analysis eventAnalysis = analyze(clip.aiEvents(), clip.eventTime() + 30_000L);
             findings.addAll(eventAnalysis.findings());
             findings.add(analyzeActionContext(clip.aiEvents()));
+            findings.add(analyzeClickRhythm(clip.aiEvents()));
+            findings.add(analyzeInventoryRhythm(clip.aiEvents()));
+            findings.add(analyzeBurst(clip.aiEvents(), EventType.CRYSTAL_USE, "AUTOCRYSTAL", 8));
+            findings.add(analyzeBurst(clip.aiEvents(), EventType.ANCHOR_USE, "AUTOANCHOR", 8));
             eventCount = eventAnalysis.eventsAnalyzed();
             truncated = eventAnalysis.truncated();
         } else {
@@ -148,6 +151,95 @@ public final class AIAnalyzer {
                     List.of("Klip nie zawiera próbek ruchu.")));
         }
         return new Analysis(eventCount, findings, truncated);
+    }
+
+    private List<Event> ordered(List<Event> events) {
+        List<Event> copy = new ArrayList<>(events);
+        copy.sort(Comparator.comparingLong(Event::timestampMillis));
+        if (copy.size() > MAX_EVENTS) return new ArrayList<>(copy.subList(copy.size() - MAX_EVENTS, copy.size()));
+        return copy;
+    }
+
+    private Finding analyzeClickRhythm(List<Event> source) {
+        List<Long> times = ordered(source).stream()
+                .filter(event -> event.type() == EventType.PLAYER_SWING)
+                .map(Event::timestampMillis).toList();
+        return rhythmFinding("AUTOCLICKER_TIMING", times, 20, 0.035,
+                "Rytm ataków może być bardzo regularny; to słaby sygnał, bo gracze też mogą klikać rytmicznie.");
+    }
+
+    private Finding analyzeInventoryRhythm(List<Event> source) {
+        List<Long> times = ordered(source).stream()
+                .filter(event -> event.type() == EventType.INVENTORY_ACTION)
+                .map(Event::timestampMillis).toList();
+        return rhythmFinding("INVENTORY_MACRO_TIMING", times, 20, 0.025,
+                "Powtarzalny rytm kliknięć ekwipunku może wskazywać makro, ale może też wynikać z ręcznego działania.");
+    }
+
+    private Finding rhythmFinding(String id, List<Long> times, int minimumIntervals,
+                                  double maxVariation, String warning) {
+        if (times.size() <= minimumIntervals) {
+            return new Finding(id, PatternStatus.INSUFFICIENT_DATA, 0, times.size(),
+                    List.of("Za mało zdarzeń do oceny regularności (potrzeba co najmniej "
+                            + (minimumIntervals + 1) + ")."));
+        }
+        double mean = 0.0;
+        List<Long> intervals = new ArrayList<>(times.size() - 1);
+        for (int i = 1; i < times.size(); i++) {
+            long interval = times.get(i) - times.get(i - 1);
+            if (interval > 0 && interval <= 1000) {
+                intervals.add(interval);
+                mean += interval;
+            }
+        }
+        if (intervals.size() <= minimumIntervals) {
+            return new Finding(id, PatternStatus.INSUFFICIENT_DATA, 0, intervals.size(),
+                    List.of("Brak wystarczającej liczby prawidłowych odstępów."));
+        }
+        mean /= intervals.size();
+        double variance = 0.0;
+        for (long interval : intervals) {
+            double delta = interval - mean;
+            variance += delta * delta;
+        }
+        double coefficient = mean <= 0 ? 1.0 : Math.sqrt(variance / intervals.size()) / mean;
+        if (coefficient > maxVariation) {
+            return new Finding(id, PatternStatus.NO_PATTERN, 0, intervals.size(),
+                    List.of(String.format(java.util.Locale.ROOT,
+                            "Odstępy nie są skrajnie regularne (średnia %.1f ms, zmienność %.3f).",
+                            mean, coefficient)));
+        }
+        return new Finding(id, PatternStatus.WEAK_SIGNAL, 20, intervals.size(),
+                List.of(String.format(java.util.Locale.ROOT,
+                        "Zarejestrowano bardzo regularne odstępy (średnia %.1f ms, zmienność %.3f).",
+                        mean, coefficient), warning));
+    }
+
+    private Finding analyzeBurst(List<Event> source, EventType type, String id, int threshold) {
+        List<Event> events = ordered(source);
+        List<Long> window = new ArrayList<>();
+        int bursts = 0;
+        int maximum = 0;
+        for (Event event : events) {
+            if (event.type() != type) continue;
+            window.add(event.timestampMillis());
+            while (!window.isEmpty() && event.timestampMillis() - window.getFirst() > 2_000L) {
+                window.removeFirst();
+            }
+            maximum = Math.max(maximum, window.size());
+            if (window.size() >= threshold) {
+                bursts++;
+                window.clear();
+            }
+        }
+        if (maximum < threshold) {
+            return new Finding(id, PatternStatus.NO_PATTERN, 0, maximum,
+                    List.of("Nie osiągnięto progu " + threshold + " zdarzeń w oknie 2 sekund."));
+        }
+        return new Finding(id, bursts >= 2 ? PatternStatus.REPEATED_SIGNAL : PatternStatus.WEAK_SIGNAL,
+                bursts >= 2 ? 40 : 25, bursts,
+                List.of("Wykryto serię użyć: maksymalnie " + maximum + " zdarzeń w 2 s.",
+                        "Szybkie użycia mogą wynikać z normalnej walki; wynik nie potwierdza cheata."));
     }
 
     private Finding analyzeActionContext(List<Event> events) {

@@ -30,9 +30,9 @@ import java.util.zip.GZIPOutputStream;
 /**
  * Lightweight, dormant replay recorder.
  *
- * It records numeric movement snapshots only. It never creates a video, entities,
- * particles, packets or a live replay scene. Clips are compressed and written away
- * from the server thread; they are only data files until a viewer explicitly opens them.
+ * It records bounded movement snapshots and compact server event observations. It never
+ * creates a video, entities, particles, packets or a live replay scene. Clips are compressed
+ * and written away from the server thread; they are decoded only when a viewer requests them.
  */
 public final class ReplayManager {
     private static final int MAGIC = ReplayClipReader.MAGIC;
