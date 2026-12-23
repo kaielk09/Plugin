@@ -37,7 +37,7 @@ public class BehaviorAnalyzer {
             state.repetitiveMinutes = repetitive ? state.repetitiveMinutes + 1 : 0;
             if (state.repetitiveMinutes >= 15) {
                 engine.flag(player, state, AnomalyType.REPETITIVE_ACTIONS,
-                        "15 minutes of actions with an unchanged view direction");
+                        "Co najmniej 15 minut aktywności przy niemal niezmiennym kierunku patrzenia");
                 state.repetitiveMinutes = 0;
             }
             var location = player.getLocation();
@@ -65,7 +65,7 @@ public class BehaviorAnalyzer {
                         // A delayed database result must not write into a state object from an old session.
                         if (player.isOnline() && engine.isCurrent(player, state)) {
                             engine.flag(player, state, AnomalyType.BASELINE_DEVIATION, String.format(Locale.ROOT,
-                                    "%s=%.0f per minute, z=%.1f", metric, value, z));
+                                    "Nietypowa aktywność: %s = %.0f na minutę; odchylenie od własnej normy: %.1f", metric, value, z));
                         }
                     });
                 });
