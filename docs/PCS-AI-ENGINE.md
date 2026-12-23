@@ -8,9 +8,11 @@ It analyzes bounded server observations and movement telemetry from the exact se
 
 - **AutoTotem timing:** matches totem activation with quick offhand replacement and ignores
   sequences containing a nearby manual offhand swap. Repeated matches remain a signal, not proof.
-- **AutoClicker timing:** measures swing interval regularity using the coefficient of variation.
-  Human input can be regular too; this remains a weak signal.
-- **Inventory macro timing:** measures inventory action interval regularity. It is not proof.
+- **AutoClicker timing:** evaluates bounded swing intervals with both coefficient of variation
+  and robust median absolute deviation (MAD). Invalid/very long intervals are excluded, and a
+  stable cadence remains only a weak signal because human input and server tick timing can be regular.
+- **Inventory macro timing:** uses the same robust timing statistics for inventory actions.
+  It is not proof and is not promoted by timing alone.
 - **AutoCrystal / AutoAnchor bursts:** counts server-observed interactions in short windows.
   Legitimate fast play can produce the same pattern.
 - **Movement speed outliers:** compares consecutive replay positions, not velocity impulses.
@@ -21,8 +23,10 @@ It analyzes bounded server observations and movement telemetry from the exact se
   raw hit counts as proof of automated combat.
 - **Action context:** summarizes damage, attacks, swings, inventory, hotbar, block actions,
   crystal/anchor use, sprint/sneak toggles, and movement exemption events.
-- **Signal fusion:** combines the strongest finding per independent signal family into a
-  manual-review priority index. It is explicitly not a probability or a cheat verdict.
+- **Signal fusion:** combines only positive findings and keeps correlated patterns in one domain
+  (for example, AutoCrystal and AutoAnchor). Secondary independent domains contribute less than
+  the strongest signal; two weak signals do not automatically become a repeated/high-priority
+  verdict. The index is explicitly not a probability or a cheat verdict.
 
 ## Memory and CPU bounds
 
@@ -32,6 +36,8 @@ It analyzes bounded server observations and movement telemetry from the exact se
 - Movement analysis examines at most 512 frames from the selected clip.
 - The replay recorder has bounded per-player frame history and a bounded background writer queue.
 - Analysis is performed only after an administrator requests the AI report for a selected clip.
+- Replay decoding and the bounded analysis run on the existing single replay worker thread;
+  no additional AI thread pool is created and Paper's main thread only updates the GUI.
 - No persistent model, embedding index, GPU context, or network client is allocated.
 
 This is a low-allocation design, not a measured hard process-wide RAM guarantee. Actual memory
