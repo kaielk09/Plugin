@@ -39,9 +39,3 @@ conditions:
   min-tps: 17.0
   max-ping: 300
 
-# Privacy: no raw packet capture, keystroke capture, or external data upload.
-privacy:
-  store-raw-ip: false
-  external-telemetry: false
-  monitor-only: true
-  automatic-punishments: false
