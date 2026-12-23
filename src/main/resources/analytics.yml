@@ -17,7 +17,7 @@ score:
 
 thresholds:
   max-speed: 8.0
-  max-cobweb-speed: 3.2
+  max-cobweb-speed: 2.2
   max-clicks-per-second: 20
   reach-tolerance: 0.35
   extreme-reach-margin: 1.0
