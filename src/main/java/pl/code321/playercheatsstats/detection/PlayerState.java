@@ -27,6 +27,8 @@ public class PlayerState {
     final Deque<Long> attackIntervals = new ArrayDeque<>();
     final Deque<Long> reachHits = new ArrayDeque<>();
     UUID reachTarget;
+    final Deque<Long> occludedHits = new ArrayDeque<>();
+    UUID occludedTarget;
     final Deque<Long> recentHits = new ArrayDeque<>();
     final Set<UUID> recentTargets = new HashSet<>();
     long lastAttack;
@@ -40,6 +42,9 @@ public class PlayerState {
     final Deque<Long> clicks = new ArrayDeque<>();
     final Deque<Long> interactIntervals = new ArrayDeque<>();
     long lastInteract;
+    final Deque<Long> crystalUses = new ArrayDeque<>();
+    final Deque<Long> anchorUses = new ArrayDeque<>();
+    final Deque<Long> totemPops = new ArrayDeque<>();
 
     Location digBlock;
     long digStart;
