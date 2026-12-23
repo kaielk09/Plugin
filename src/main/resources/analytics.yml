@@ -21,7 +21,7 @@ thresholds:
   max-speed: 8.0
   # Combat: suspicious attack-rate threshold; never a standalone proof.
   max-clicks-per-second: 20
-  reach-tolerance: 0.6
+  reach-tolerance: 0.35
   max-places-per-second: 14
   baseline-z-score: 4.0
 
