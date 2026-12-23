@@ -17,9 +17,9 @@ import java.util.function.Consumer;
 
 class PageRenderer {
     private static final int[] LIST_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
-    private static final Tab[] NAVIGATION = {Tab.OVERVIEW, Tab.MOVEMENT, Tab.COMBAT, Tab.AIM, Tab.INTERACTION,
-            Tab.MINING, Tab.BEHAVIOR, Tab.RISK, Tab.EVIDENCE, Tab.HISTORY};
-    private static final int[] NAVIGATION_SLOTS = {36, 37, 38, 39, 40, 41, 42, 43, 44, 46};
+    // Main navigation stays intentionally small; detection categories open from the overview cards.
+    private static final Tab[] NAVIGATION = {Tab.OVERVIEW, Tab.EVIDENCE, Tab.HISTORY};
+    private static final int[] NAVIGATION_SLOTS = {46, 47, 48};
 
     private final GuiManager gui;
     private final ConfigurationManager config;
@@ -83,8 +83,6 @@ class PageRenderer {
                 List.of(t("evidence-count", menu.data.evidence().size())));
 
         for (int i = 0; i < NAVIGATION.length; i++) navigation(menu, NAVIGATION_SLOTS[i], NAVIGATION[i]);
-        navigation(menu, 47, Tab.ALTS);
-        navigation(menu, 51, Tab.REPORTS);
         button(menu, 45, "ARROW", t("back"), List.of(), click -> {
             Menu.View previous = menu.back.poll();
             gui.show(menu, previous != null ? previous : Menu.View.of(Tab.OVERVIEW), false);
@@ -151,35 +149,26 @@ class PageRenderer {
     private void overview(Menu menu) {
         var data = menu.data;
         var score = data.score();
+
+        // Three key numbers first, then six compact category shortcuts.
         set(menu, 11, "EXPERIENCE_BOTTLE", accent() + t("confidence", score.confidence()),
                 List.of(Format.bar(score.confidence(), accent())));
         mainScore(menu, 13);
         set(menu, 15, "ENDER_EYE", accent() + t("observations", score.observations()),
                 List.of(t("evidence-count", data.evidence().size())));
-        int[] slots = {19, 20, 21, 23, 24, 25};
+
+        int[] slots = {20, 21, 22, 23, 24, 25};
         for (int i = 0; i < slots.length; i++) categoryCard(menu, slots[i], Category.values()[i]);
 
-        set(menu, 28, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("summary"),
-                List.of(t("category-summary-hint")));
-        List<String> summary = new ArrayList<>();
-        for (CategoryScore c : score.categories().values()) {
-            summary.add("&7" + config.text("category." + c.category()));
-            summary.add(Format.bar(c.observations() > 0 ? c.score() : -1, level(c.score()).color()));
-        }
-        set(menu, 29, "MAP", accent() + "&l" + t("summary"), summary);
-        set(menu, 30, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("latest"),
+        set(menu, 29, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("latest"),
                 List.of(t("latest-hint")));
         if (data.evidence().isEmpty()) {
             set(menu, 31, "GRAY_DYE", accent() + t("latest"), List.of(t("none")));
         } else {
             evidenceItem(menu, 31, data.evidence().getFirst());
         }
-        var p = data.profile();
-        set(menu, 32, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("profile"),
-                List.of(t("profile-hint")));
-        set(menu, 33, "CLOCK", accent() + t("profile"), List.of(t("first-join", Format.date(p.firstJoin())),
-                t("last-join", Format.date(p.lastJoin())), t("sessions", p.sessions()),
-                t("playtime", Format.duration(p.playtime()))));
+        set(menu, 33, "PAPER", accent() + "&l" + t("quick-note"),
+                List.of(t("not-proof"), t("quick-note-hint")));
     }
 
     /** Oldest on the left, newest on the right. */
