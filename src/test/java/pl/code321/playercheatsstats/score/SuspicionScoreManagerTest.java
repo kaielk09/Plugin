@@ -41,6 +41,16 @@ class SuspicionScoreManagerTest {
     }
 
     @Test
+    void oneConfirmedExtremeCobwebSpeedHitImmediatelyCreatesCriticalScore() {
+        var evidence = new Evidence(3, UUID.randomUUID(), 1_000_000L,
+                AnomalyType.COBWEB_SPEED, 0.90, 0.90,
+                "[EXTREME_COBWEB] server-measured movement far above cobweb limit", 0);
+        var score = manager.calculate(List.of(evidence), Map.of(Category.MOVEMENT, 1L), 1_000_000L);
+        assertEquals(99, score.score());
+        assertEquals(99, score.categories().get(Category.MOVEMENT).score());
+    }
+
+    @Test
     void oldEvidenceDecays() {
         var evidence = new Evidence(1, UUID.randomUUID(), 1_000_000L,
                 AnomalyType.HOVER, 0.75, 0.8, "test", 0);
