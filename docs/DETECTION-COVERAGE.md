@@ -27,7 +27,7 @@ The catalogue currently includes more than 50 families across combat, aim, movem
 
 ## Important limitations
 
-- AutoTotem: Bukkit sees a totem activation, not client-side offhand replacement timing.
+- AutoTotem: records totem activation and fast offhand replacement visible through hand-swap/inventory events. Repeated fast replacements are a partial signal only; a manual hotkey swap can look identical.
 - AutoCrystal and AutoAnchor: use bursts are measurable; legitimate fast combat can look similar.
 - KillAura, TriggerBot, AutoClicker and AimAssist: attack/camera patterns are partial signals, not proof.
 - NoFall and AntiKnockback: need complete velocity, collision, landing and damage correlation.
