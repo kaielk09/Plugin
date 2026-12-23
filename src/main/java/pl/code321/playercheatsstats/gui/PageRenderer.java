@@ -203,7 +203,7 @@ class PageRenderer {
         CategoryScore score = menu.data.score().categories().get(category);
         set(menu, 10, "BOOK", "&b&l" + config.text("category." + category),
                 List.of(t("category-detail-hint")));
-        set(menu, 12, level(score.score()).pane(), level(score.score()).color() + "&lWynik: " + score.score() + "%",
+        set(menu, 12, level(score.score()).pane(), level(score.score()).color() + "&l" + t("css") + " " + score.score() + "%",
                 scoreLore(score.score(), score.confidence(), score.observations()));
         set(menu, 14, "EXPERIENCE_BOTTLE", "&b" + t("analysis-confidence"),
                 List.of(Format.bar(score.confidence(), accent()), t("observations", score.observations())));
@@ -363,7 +363,7 @@ class PageRenderer {
     private void reports(Menu menu) {
         set(menu, 9, "PAPER", "&b&l" + t("reports"),
                 List.of(t("reports-subtitle", menu.data.reports().size())));
-        button(menu, 13, "WRITABLE_BOOK", "&b&l" + t("generate"),
+        button(menu, 8, "WRITABLE_BOOK", "&b&l" + t("generate"),
                 List.of(t("report-folder"), t("report-generate-hint")), click -> gui.report(menu));
         var names = menu.data.reports();
         if (names.isEmpty()) {
