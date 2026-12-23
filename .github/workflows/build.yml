@@ -53,6 +53,16 @@ jobs:
           echo "Prepared: dist/PlayerCHEATSstats.jar"
           ls -lh dist/PlayerCHEATSstats.jar
 
+      - name: Upload JAR as workflow artifact
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlayerCHEATSstats
+          path: |
+            build/libs/*.jar
+            dist/PlayerCHEATSstats.jar
+          if-no-files-found: error
+
       - name: Commit JAR to main branch
         if: github.event_name != 'pull_request'
         shell: bash
@@ -68,11 +78,3 @@ jobs:
             git push origin HEAD:main
           fi
 
-      - name: Upload JAR as workflow artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: PlayerCHEATSstats
-          path: |
-            build/libs/*.jar
-            dist/PlayerCHEATSstats.jar
-          if-no-files-found: error
