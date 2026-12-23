@@ -48,7 +48,7 @@ public class MiningAnalyzer {
             // Effects or tool changes during digging speed it up, so require less than half the expected time.
             if (taken + player.getPing() < expected / 2 && block.getBreakSpeed(player) < 1) {
                 engine.flag(player, state, AnomalyType.FAST_BREAK, String.format(Locale.ROOT,
-                        "block=%s took=%dms expected=%dms", block.getType(), taken, expected));
+                        "Blok: %s; czas zniszczenia: %d ms; szacowany czas minimalny: %d ms", block.getType(), taken, expected));
             }
         }
 
@@ -63,7 +63,7 @@ public class MiningAnalyzer {
             double ratio = state.hiddenOres / (double) state.minedStone;
             if (ratio > 0.08) {
                 engine.flag(player, state, AnomalyType.HIDDEN_ORE_RATIO, String.format(Locale.ROOT,
-                        "hidden ores=%d per %d blocks (%.1f%%)", state.hiddenOres, state.minedStone, ratio * 100));
+                        "Ukryte rudy: %d na %d wykopanych bloków (%.1f%%)", state.hiddenOres, state.minedStone, ratio * 100));
             }
             state.minedStone = 0;
             state.hiddenOres = 0;
