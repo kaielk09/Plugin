@@ -57,13 +57,17 @@ public class CombatAnalyzer {
             }
         }
 
-        PlayerState.trim(state.recentHits, now, 100);
-        if (state.recentHits.isEmpty()) state.recentTargets.clear();
-        state.recentHits.addLast(now);
-        state.recentTargets.add(target.getUniqueId());
-        if (state.recentTargets.size() >= 3) {
-            engine.flag(player, state, AnomalyType.MULTI_TARGET, "Trafienia w " + state.recentTargets.size() + " różne cele w czasie krótszym niż 100 ms");
-            state.recentTargets.clear();
+        // Sweeping Edge can legitimately damage several mobs in one tick; only count PvP targets here.
+        if (target instanceof Player) {
+            PlayerState.trim(state.recentHits, now, 100);
+            if (state.recentHits.isEmpty()) state.recentTargets.clear();
+            state.recentHits.addLast(now);
+            state.recentTargets.add(target.getUniqueId());
+            if (state.recentTargets.size() >= 3) {
+                engine.flag(player, state, AnomalyType.MULTI_TARGET,
+                        "Trafienia w " + state.recentTargets.size() + " różnych graczy w czasie krótszym niż 100 ms");
+                state.recentTargets.clear();
+            }
         }
 
         if (player.getGameMode() == GameMode.CREATIVE) return;
@@ -77,8 +81,8 @@ public class CombatAnalyzer {
         double range = XAttribute.of("entity_interaction_range").map(XAttribute::get).map(player::getAttribute)
                 .map(a -> a.getValue()).orElse(3.0);
         // Latency lets a moving target be further away on the server than on the attacker's screen.
-        double allowed = range + reachTolerance + Math.min(1.5, player.getPing() / 200.0)
-                + target.getVelocity().length();
+        double allowed = range + reachTolerance + Math.min(0.5, player.getPing() / 500.0)
+                + Math.min(0.5, target.getVelocity().length());
         if (distance > allowed) {
             state.reachHits.addLast(now);
             PlayerState.trim(state.reachHits, now, 15_000);
