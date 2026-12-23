@@ -326,6 +326,23 @@ class PageRenderer {
         set(menu, 24, "COMPASS", accent() + "&l" + t("category", config.text("category." + e.category())),
                 List.of(t("open-category")));
         menu.actions.put(24, click -> gui.show(menu, Menu.View.of(Tab.of(e.category())), true));
+
+        // These actions are deliberately placeholders until the Replay Viewer and PCS AI are implemented.
+        button(menu, 30, "SPYGLASS", accent() + "&l" + t("replay-open"),
+                List.of(t("replay-description"), t("replay-pending")),
+                click -> notifyViewer(menu, "replay-pending"));
+        button(menu, 32, "PAPER", "&6&l" + t("ai-open"),
+                List.of(t("ai-description"), t("ai-pending")),
+                click -> notifyViewer(menu, "ai-pending"));
+    }
+
+    private void notifyViewer(Menu menu, String key) {
+        menu.inventory.getViewers().stream()
+                .filter(org.bukkit.entity.Player.class::isInstance)
+                .map(org.bukkit.entity.Player.class::cast)
+                .filter(org.bukkit.entity.Player::isOnline)
+                .findFirst()
+                .ifPresent(viewer -> viewer.sendMessage(ConfigurationManager.color(t(key))));
     }
 
     private void history(Menu menu) {
