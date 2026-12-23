@@ -14,6 +14,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class PlayerManager {
     private static final int NAME_CACHE = 5000;
@@ -24,6 +25,8 @@ public class PlayerManager {
     private final AltAccountManager alts;
     private final SuspicionScoreManager scores;
     private final ReportManager reports;
+    /** Shares one in-flight database/profile assembly between viewers requesting the same UUID. */
+    private final Map<UUID, CompletableFuture<Optional<ProfileData>>> inFlightLoads = new ConcurrentHashMap<>();
     private final Map<String, String> knownNames = Collections.synchronizedMap(new LinkedHashMap<>(64, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
@@ -113,7 +116,8 @@ public class PlayerManager {
     }
 
     public CompletableFuture<Optional<ProfileData>> load(UUID uuid) {
-        return database.submit(c -> {
+        return inFlightLoads.computeIfAbsent(uuid, key -> {
+            CompletableFuture<Optional<ProfileData>> load = database.submit(c -> {
             ProfileData.Profile profile;
             try (PreparedStatement s = DatabaseManager.prepare(c,
                     "SELECT name,first_join,last_join,playtime,sessions FROM players WHERE uuid=?", uuid.toString());
@@ -123,8 +127,11 @@ public class PlayerManager {
                         r.getInt(5));
             }
             List<Evidence> list = evidence.load(c, uuid);
-            return Optional.of(new ProfileData(profile, score(c, uuid, list), list, history.sessions(c, uuid),
-                    history.snapshots(c, uuid), alts.links(c, uuid), reports.list(uuid)));
+                return Optional.of(new ProfileData(profile, score(c, uuid, list), list, history.sessions(c, uuid),
+                        history.snapshots(c, uuid), alts.links(c, uuid), reports.list(uuid)));
+            });
+            load.whenComplete((value, error) -> inFlightLoads.remove(key, load));
+            return load;
         });
     }
 
