@@ -18,7 +18,8 @@ It analyzes bounded server observations and movement telemetry from the exact se
 - **Movement speed outliers:** compares consecutive replay positions, not velocity impulses.
   It requires a sustained run above a conservative observation threshold. Teleports, world
   changes, large discontinuities, and nearby flight/game-mode/vehicle/riptide exemptions are
-  excluded. Effects, vehicles, elytra, server plugins, and unrecorded context can still affect it.
+  excluded. Damage/knockback, velocity changes, respawns, effects, vehicles, elytra, server plugins,
+  and unrecorded context can still affect it.
 - **Combat context:** summarizes successful attack and swing observations without interpreting
   raw hit counts as proof of automated combat.
 - **Action context:** summarizes damage, attacks, swings, inventory, hotbar, block actions,
@@ -46,8 +47,8 @@ Measure heap usage on a representative test server before setting a hard RAM cla
 
 ## Replay compatibility
 
-New clips use replay format version 2. New AI event enum values are appended so existing
-version-2 event ordinals remain stable. The reader continues to accept version-1 clips
+New clips use replay format version 2. New AI event enum values (including velocity and respawn
+context) are appended so existing version-2 event ordinals remain stable. The reader continues to accept version-1 clips
 (movement only) and version-2 clips (movement plus server events).
 
 ## Coverage and limitations
