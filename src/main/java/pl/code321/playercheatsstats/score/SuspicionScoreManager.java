@@ -32,10 +32,7 @@ public class SuspicionScoreManager {
         }
         List<CategoryScore> sorted = categories.values().stream()
                 .sorted(Comparator.comparingInt(CategoryScore::score).reversed()).toList();
-        double overall = sorted.getFirst().score();
-        for (int i = 1; i < sorted.size(); i++) {
-            overall += (100 - overall) * SECONDARY_WEIGHTS[i - 1] * sorted.get(i).score() / 100.0;
-        }
+        double overall = combineOverall(sorted);
         double weighted = 0;
         double weights = 0;
         for (CategoryScore c : sorted) {
@@ -45,6 +42,21 @@ public class SuspicionScoreManager {
         int confidence = weights > 0 ? (int) Math.round(weighted / weights)
                 : (int) Math.round(100 * dataConfidence(totalObservations));
         return new CheatSuspicionScore((int) Math.round(overall), confidence, totalObservations, now, categories);
+    }
+
+    /**
+     * Combines category scores with diminishing influence. Each additional category
+     * only fills part of the remaining risk, so two 50% categories never become 100%.
+     */
+    static int combineOverall(List<CategoryScore> sorted) {
+        if (sorted.isEmpty()) return 0;
+        double remaining = 1.0;
+        for (int i = 0; i < sorted.size(); i++) {
+            double weight = i == 0 ? 1.0 : SECONDARY_WEIGHTS[Math.min(i - 1, SECONDARY_WEIGHTS.length - 1)];
+            double signal = Math.max(0, Math.min(100, sorted.get(i).score())) / 100.0;
+            remaining *= 1.0 - weight * signal;
+        }
+        return (int) Math.round((1.0 - remaining) * 100.0);
     }
 
     public int categoryScore(List<Evidence> evidence, long now) {
