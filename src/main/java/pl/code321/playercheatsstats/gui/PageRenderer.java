@@ -262,6 +262,8 @@ class PageRenderer {
     }
 
     private void evidenceList(Menu menu) {
+        set(menu, 9, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("evidence"),
+                List.of(t("evidence-subtitle", menu.data.evidence().size())));
         var view = menu.view;
         var entries = new ArrayList<>(menu.data.evidence().stream()
                 .filter(e -> view.filter() == null || e.category() == view.filter()).toList());
@@ -285,24 +287,32 @@ class PageRenderer {
             set(menu, 13, "GRAY_DYE", t("none"), List.of());
             return;
         }
-        set(menu, 13, "WRITTEN_BOOK", level(Format.percent(e.severity())).color()
-                + config.text("anomaly." + e.type()), List.of(t("id", e.id()), t("time", Format.date(e.time()))));
-        set(menu, 20, "REDSTONE", accent() + t("severity", Format.percent(e.severity())),
-                List.of(Format.bar(Format.percent(e.severity()), accent())));
-        set(menu, 21, "SPYGLASS", accent() + t("quality", Format.percent(e.quality())),
-                List.of(Format.bar(Format.percent(e.quality()), accent())));
+        set(menu, 10, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("evidence-detail"),
+                List.of(t("detail-subtitle")));
+        set(menu, 13, "WRITTEN_BOOK", level(Format.percent(e.severity())).color() + "&l"
+                + config.text("anomaly." + e.type()), List.of(t("id", e.id()), t("time", Format.date(e.time())),
+                t("category", config.text("category." + e.category())), "&8" + e.uuid()));
+        set(menu, 20, "REDSTONE", level(Format.percent(e.severity())).color() + "&l" + t("severity", Format.percent(e.severity())),
+                List.of(Format.bar(Format.percent(e.severity()), level(Format.percent(e.severity())).color())));
+        set(menu, 21, "SPYGLASS", accent() + "&l" + t("quality", Format.percent(e.quality())),
+                List.of(Format.bar(Format.percent(e.quality()), accent()), t("measurement-note")));
         List<String> context = new ArrayList<>();
-        for (String part : e.context().split("; ")) context.add("&f" + part);
-        set(menu, 22, "OAK_SIGN", accent() + t("context", ""), context);
+        String rawContext = e.context() == null || e.context().isBlank() ? t("no-context") : e.context();
+        for (String part : rawContext.split(";\\s*")) context.add("&f• " + part);
+        set(menu, 22, "OAK_SIGN", accent() + "&l" + t("context", ""), context);
         int current = new pl.code321.playercheatsstats.score.SuspicionScoreManager(config.scoreSettings())
                 .impact(menu.data.evidence(), e, menu.data.score().calculatedAt());
-        set(menu, 23, "GOLD_NUGGET", accent() + t("current-impact", current),
-                List.of(t("impact", (int) e.impact())));
-        categoryCard(menu, 24, e.category());
+        set(menu, 23, "GOLD_NUGGET", accent() + "&l" + t("current-impact", current),
+                List.of(t("impact", (int) e.impact()), t("impact-note")));
+        set(menu, 24, "COMPASS", accent() + "&l" + t("category", config.text("category." + e.category())),
+                List.of(t("open-category")));
+        menu.actions.put(24, click -> gui.show(menu, Menu.View.of(Tab.of(e.category())), true));
     }
 
     private void history(Menu menu) {
         int mode = menu.view.mode();
+        set(menu, 9, "CLOCK", "&b&l" + t("history"),
+                List.of(t("history-subtitle")));
         if (mode == 0) {
             paginate(menu, menu.data.sessions(), (slot, s) -> set(menu, slot, "CLOCK", accent() + t("session"),
                     List.of(t("time", Format.date(s.start())), t("duration", Format.duration(s.end() - s.start())))));
@@ -319,8 +329,14 @@ class PageRenderer {
     }
 
     private void alts(Menu menu) {
+        set(menu, 9, "NAME_TAG", "&b&l" + t("alts"),
+                List.of(t("alts-subtitle", menu.data.alts().size()), t("alt-note")));
         if (!config.privacy().getBoolean("alt-analysis", true)) {
             set(menu, 13, "BARRIER", t("alt-disabled"), List.of());
+            return;
+        }
+        if (menu.data.alts().isEmpty()) {
+            set(menu, 13, "GRAY_DYE", t("none"), List.of(t("alts-empty")));
             return;
         }
         paginate(menu, menu.data.alts(), (slot, alt) -> button(menu, slot, "NAME_TAG", accent() + alt.name(), List.of(
@@ -339,11 +355,18 @@ class PageRenderer {
     }
 
     private void reports(Menu menu) {
-        button(menu, 13, "WRITABLE_BOOK", accent() + t("generate"), List.of(t("report-folder"), t("open")),
-                click -> gui.report(menu));
+        set(menu, 9, "PAPER", "&b&l" + t("reports"),
+                List.of(t("reports-subtitle", menu.data.reports().size())));
+        button(menu, 13, "WRITABLE_BOOK", "&b&l" + t("generate"),
+                List.of(t("report-folder"), t("report-generate-hint")), click -> gui.report(menu));
         var names = menu.data.reports();
+        if (names.isEmpty()) {
+            set(menu, 22, "GRAY_DYE", t("reports-empty"), List.of(t("report-empty-hint")));
+            return;
+        }
         for (int i = 0; i < Math.min(7, names.size()); i++) {
-            set(menu, 19 + i, "PAPER", accent() + t("report-file"), List.of("&7" + names.get(i)));
+            set(menu, 19 + i, "PAPER", "&f" + t("report-file") + " #" + (i + 1),
+                    List.of("&7" + names.get(i), t("report-stored")));
         }
     }
 
