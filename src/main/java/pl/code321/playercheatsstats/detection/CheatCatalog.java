@@ -46,7 +46,7 @@ public final class CheatCatalog {
         e("nuker","Nuker",Family.MINING,Coverage.PARTIAL_SIGNAL,"break density and spatial clustering","Explosions, haste and efficient mining overlap."),
         e("xray","X-Ray",Family.MINING,Coverage.PARTIAL_SIGNAL,"hidden ore discovery ratios","World generation and exploration create false positives."),
         e("cavefinder","CaveFinder",Family.MINING,Coverage.PARTIAL_SIGNAL,"ore and cave discovery distribution","Statistical evidence only."),
-        e("autototem","AutoTotem",Family.INTERACTION,Coverage.PARTIAL_SIGNAL,"totem activation frequency","Bukkit cannot observe client-side replacement timing."),
+        e("autototem","AutoTotem",Family.COMBAT,Coverage.PARTIAL_SIGNAL,"totem pop followed by fast server-visible offhand replacement","Manual hotkey swaps can look identical; packet/client intent is unavailable."),
         e("autocrystal","AutoCrystal",Family.COMBAT,Coverage.PARTIAL_SIGNAL,"crystal placement/use bursts","Fast legitimate combat overlaps."),
         e("autoanchor","AutoAnchor",Family.COMBAT,Coverage.PARTIAL_SIGNAL,"anchor interaction bursts","Fast legitimate combat overlaps."),
         e("autorespawn","AutoRespawn",Family.BEHAVIOR,Coverage.PACKET_INTEGRATION_REQUIRED,"respawn request timing","Needs packet/event timing correlation."),
