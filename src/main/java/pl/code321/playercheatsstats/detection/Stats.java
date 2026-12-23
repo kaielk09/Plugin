@@ -38,6 +38,11 @@ public final class Stats {
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
+    /** Pitch is bounded by the game camera; a direct delta preserves vertical-only rotations. */
+    public static float pitchDelta(float from, float to) {
+        return to - from;
+    }
+
     public static float yawDelta(float from, float to) {
         float delta = (to - from) % 360f;
         if (delta > 180f) delta -= 360f;
