@@ -18,7 +18,8 @@ import java.util.function.Consumer;
 class PageRenderer {
     private static final int[] LIST_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
     private static final Tab[] NAVIGATION = {Tab.OVERVIEW, Tab.MOVEMENT, Tab.COMBAT, Tab.AIM, Tab.INTERACTION,
-            Tab.MINING, Tab.RISK, Tab.EVIDENCE, Tab.HISTORY};
+            Tab.MINING, Tab.BEHAVIOR, Tab.RISK, Tab.EVIDENCE, Tab.HISTORY};
+    private static final int[] NAVIGATION_SLOTS = {36, 37, 38, 39, 40, 41, 42, 43, 44, 46};
 
     private final GuiManager gui;
     private final ConfigurationManager config;
@@ -69,8 +70,19 @@ class PageRenderer {
         for (int slot = 0; slot < 9; slot++) menu.inventory.setItem(slot, filler);
         for (int slot = 45; slot < 54; slot++) menu.inventory.setItem(slot, filler);
         menu.inventory.setItem(4, head(menu));
+        var profile = menu.data.profile();
+        boolean online = Bukkit.getPlayer(profile.uuid()) != null;
+        set(menu, 1, online ? "LIME_DYE" : "GRAY_DYE",
+                (online ? "&a● " : "&8● ") + t(online ? "online" : "offline"),
+                List.of("&8" + profile.name()));
+        set(menu, 3, "CLOCK", "&b" + t("playtime", Format.duration(profile.playtime())),
+                List.of(t("sessions", profile.sessions())));
+        set(menu, 5, "CALENDAR", "&b" + t("last-join", Format.date(profile.lastJoin())),
+                List.of(t("first-join", Format.date(profile.firstJoin()))));
+        set(menu, 7, "PAPER", "&b" + t("observations", menu.data.score().observations()),
+                List.of(t("evidence-count", menu.data.evidence().size())));
 
-        for (int i = 0; i < NAVIGATION.length; i++) navigation(menu, 36 + i, NAVIGATION[i]);
+        for (int i = 0; i < NAVIGATION.length; i++) navigation(menu, NAVIGATION_SLOTS[i], NAVIGATION[i]);
         navigation(menu, 47, Tab.ALTS);
         navigation(menu, 51, Tab.REPORTS);
         button(menu, 45, "ARROW", t("back"), List.of(), click -> {
@@ -86,7 +98,9 @@ class PageRenderer {
 
     private void navigation(Menu menu, int slot, Tab tab) {
         boolean active = menu.view.tab() == tab;
-        button(menu, slot, tab.icon, (active ? "&f&l» " : accent()) + t("tab." + tab), List.of(t("open")),
+        String prefix = active ? "&b&l◆ " : "&7";
+        button(menu, slot, tab.icon, prefix + t("tab." + tab),
+                List.of(active ? "&bAktualnie otwarte" : "&8Kliknij, aby przejść"),
                 click -> gui.show(menu, Menu.View.of(tab), true));
     }
 
@@ -145,18 +159,24 @@ class PageRenderer {
         int[] slots = {19, 20, 21, 23, 24, 25};
         for (int i = 0; i < slots.length; i++) categoryCard(menu, slots[i], Category.values()[i]);
 
+        set(menu, 28, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("summary"),
+                List.of("&8Wyniki według kategorii"));
         List<String> summary = new ArrayList<>();
         for (CategoryScore c : score.categories().values()) {
             summary.add("&7" + config.text("category." + c.category()));
             summary.add(Format.bar(c.observations() > 0 ? c.score() : -1, level(c.score()).color()));
         }
-        set(menu, 29, "MAP", accent() + t("summary"), summary);
+        set(menu, 29, "MAP", accent() + "&l" + t("summary"), summary);
+        set(menu, 30, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("latest"),
+                List.of("&8Ostatni zarejestrowany sygnał"));
         if (data.evidence().isEmpty()) {
             set(menu, 31, "GRAY_DYE", accent() + t("latest"), List.of(t("none")));
         } else {
             evidenceItem(menu, 31, data.evidence().getFirst());
         }
         var p = data.profile();
+        set(menu, 32, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("profile"),
+                List.of("&8Statystyki konta"));
         set(menu, 33, "CLOCK", accent() + t("profile"), List.of(t("first-join", Format.date(p.firstJoin())),
                 t("last-join", Format.date(p.lastJoin())), t("sessions", p.sessions()),
                 t("playtime", Format.duration(p.playtime()))));
@@ -180,13 +200,25 @@ class PageRenderer {
     }
 
     private void category(Menu menu, Category category) {
-        categoryCard(menu, 13, category);
-        menu.actions.remove(13);
+        CategoryScore score = menu.data.score().categories().get(category);
+        set(menu, 10, "BOOK", "&b&l" + config.text("category." + category),
+                List.of("&8Szczegółowa analiza kategorii"));
+        set(menu, 12, level(score.score()).pane(), level(score.score()) + "&lWynik: " + score.score() + "%",
+                scoreLore(score.score(), score.confidence(), score.observations()));
+        set(menu, 14, "EXPERIENCE_BOTTLE", "&bPewność analizy",
+                List.of(Format.bar(score.confidence(), accent()), t("observations", score.observations())));
+        set(menu, 16, "WRITABLE_BOOK", "&b" + t("evidence-count", score.evidenceCount()),
+                List.of(t("all-evidence"), t("open")));
+        menu.actions.put(16, click -> gui.show(menu,
+                new Menu.View(Tab.EVIDENCE, 0, category, false, 0, 0), true));
+
         var own = menu.data.evidence().stream().filter(e -> e.category() == category).limit(7).toList();
+        set(menu, 18, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("latest"),
+                List.of("&8Ostatnie zarejestrowane zdarzenia"));
         if (own.isEmpty()) set(menu, 22, "GRAY_DYE", accent() + t("latest"), List.of(t("none")));
         for (int i = 0; i < own.size(); i++) evidenceItem(menu, 19 + i, own.get(i));
-        button(menu, 16, "WRITABLE_BOOK", accent() + t("all-evidence"), List.of(t("open")), click ->
-                gui.show(menu, new Menu.View(Tab.EVIDENCE, 0, category, false, 0, 0), true));
+        set(menu, 26, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("score-history"),
+                List.of("&8Zmiany wyniku w czasie"));
         chart(menu, 27, category.ordinal());
     }
 
