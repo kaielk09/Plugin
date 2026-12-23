@@ -27,6 +27,7 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
     private DetectionEngine engine;
     private GuiManager gui;
     private ReplayManager replays;
+    private ReportManager reports;
 
     @Override
     public void onEnable() {
@@ -45,7 +46,7 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
                 config.database().getInt("max-evidence-loaded", 500));
         HistoryManager history = new HistoryManager();
         AltAccountManager alts = new AltAccountManager(config.privacy().getBoolean("alt-analysis", true));
-        ReportManager reports = new ReportManager(new File(getDataFolder(), "reports"), config);
+        reports = new ReportManager(new File(getDataFolder(), "reports"), config);
         PlayerManager players = new PlayerManager(database, evidence, history, alts, scores, reports);
 
         replays = new ReplayManager(this);
@@ -118,6 +119,7 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
         if (gui != null) gui.closeAll();
         if (engine != null) engine.shutdown();
         if (replays != null) replays.shutdown();
+        if (reports != null) reports.close();
         if (database != null) database.close();
     }
 }
