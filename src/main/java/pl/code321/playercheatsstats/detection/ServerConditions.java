@@ -5,7 +5,7 @@ import org.bukkit.entity.Player;
 
 public class ServerConditions {
     private final double minTps;
-    private final int maxPing;
+    private final int maxPing;\n    private final double maxMspt;
 
     public ServerConditions(double minTps, int maxPing) {
         this.minTps = Math.max(1.0, Math.min(20.0, minTps));
@@ -19,9 +19,9 @@ public class ServerConditions {
 
     public double quality(double tps, double mspt, int ping) {
         if (!Double.isFinite(tps) || !Double.isFinite(mspt) || ping < 0
-                || tps < minTps || mspt > 60 || ping > maxPing) return 0;
+                || tps < minTps || mspt > maxMspt || ping > maxPing) return 0;
         double quality = 1;
-        if (tps < 19 || mspt > 45) quality *= 0.7;
+        if (tps < 19 || mspt > maxMspt * 0.75) quality *= 0.7;
         if (ping > 150) quality *= 0.6;
         else if (ping > 80) quality *= 0.85;
         return quality;
