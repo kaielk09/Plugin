@@ -35,3 +35,7 @@ Automatyczne: punktacja, paski, analiza, baza danych, historia, deduplikacja.
 
 Ręcznie na serwerze: komenda i alias, brak uprawnień, gracz offline, wszystkie zakładki i przyciski,
 shift-click/przeciąganie/Q w GUI, raport HTML, restart, wysoki ping, elytra/łódź/lód/woda/mikstury/wind charge.
+
+## Silnik AI — pliki i dokumentacja
+
+Jeżeli przeglądasz repozytorium na telefonie i trudno znaleźć zagnieżdżone foldery, otwórz [indeks plików AI](AI-FILES.md). Zawiera bezpośrednie odnośniki do kodu, testów i dokumentacji.
