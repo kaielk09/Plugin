@@ -124,7 +124,7 @@ public class DetectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDig(BlockDamageEvent event) {
-        engine.mining().startDig(event.getPlayer(), event.getBlock());
+        engine.mining().startDig(event.getPlayer(), event.getBlock(), event.getInstaBreak());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
