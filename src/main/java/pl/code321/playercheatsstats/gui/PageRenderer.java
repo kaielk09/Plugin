@@ -376,8 +376,8 @@ class PageRenderer {
                             org.bukkit.entity.Player.class::isInstance)
                             .map(org.bukkit.entity.Player.class::cast).findFirst().orElse(null);
                     if (viewer != null && viewer.isOnline() && viewer.hasPermission(GuiManager.PERMISSION)) {
-                        viewer.sendMessage(net.kyori.adventure.text.Component.text(
-                                "PlayerCHEATSstats report: plugins/PlayerCHEATSstats/reports/" + name));
+                        viewer.sendMessage(ConfigurationManager.color(config.text("gui.report-open-path",
+                                "plugins/PlayerCHEATSstats/reports/" + name)));
                     }
                 }));
     }
