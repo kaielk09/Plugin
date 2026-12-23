@@ -11,6 +11,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.event.vehicle.VehicleExitEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.Material;
 
 public class DetectionListener implements Listener {
     private final DetectionEngine engine;
@@ -113,8 +114,24 @@ public class DetectionListener implements Listener {
     public void onInteract(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND || event.useInteractedBlock() == Event.Result.DENY) return;
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
-            engine.interaction().interact(event.getPlayer(), event.getClickedBlock());
+            var block = event.getClickedBlock();
+            engine.interaction().interact(event.getPlayer(), block);
+            if (block != null && event.getItem() != null) {
+                Material clicked = block.getType();
+                if (event.getItem().getType() == Material.END_CRYSTAL
+                        && (clicked == Material.OBSIDIAN || clicked == Material.BEDROCK)) {
+                    engine.interaction().crystalUse(event.getPlayer());
+                }
+                if (clicked == Material.RESPAWN_ANCHOR) {
+                    engine.interaction().anchorUse(event.getPlayer());
+                }
+            }
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTotemResurrect(EntityResurrectEvent event) {
+        if (event.getEntity() instanceof Player player) engine.interaction().totemPop(player);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
