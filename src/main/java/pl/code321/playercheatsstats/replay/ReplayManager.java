@@ -34,8 +34,8 @@ import java.util.zip.GZIPOutputStream;
  * from the server thread; they are only data files until a viewer explicitly opens them.
  */
 public final class ReplayManager {
-    private static final int MAGIC = 0x50435352; // PCSR
-    private static final int FORMAT_VERSION = 1;
+    private static final int MAGIC = ReplayClipReader.MAGIC;
+    private static final int FORMAT_VERSION = ReplayClipReader.FORMAT_VERSION;
 
     private record Frame(long time, UUID world, double x, double y, double z,
                          float yaw, float pitch, double vx, double vy, double vz,
@@ -242,6 +242,54 @@ public final class ReplayManager {
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
             plugin.getLogger().warning("Replay writer queue is full; a replay maintenance/save task was skipped.");
         }
+    }
+
+    /**
+     * Finds and decodes the closest clip only when a viewer explicitly requests it.
+     * Evidence and replay recording paths never call this method automatically.
+     */
+    public java.util.concurrent.CompletableFuture<java.util.Optional<ReplayClip>> loadNearestClip(
+            UUID player, long evidenceTime) {
+        if (!enabled || player == null) {
+            return java.util.concurrent.CompletableFuture.completedFuture(java.util.Optional.empty());
+        }
+        var result = new java.util.concurrent.CompletableFuture<java.util.Optional<ReplayClip>>();
+        submitWriteTask(() -> {
+            try (var files = Files.list(directory)) {
+                String prefix = player + "-";
+                Path nearest = files.filter(path -> path.getFileName().toString().startsWith(prefix)
+                                && path.getFileName().toString().endsWith(".pcr"))
+                        .min(Comparator.comparingLong(path -> {
+                            String name = path.getFileName().toString();
+                            String rest = name.substring(prefix.length());
+                            int separator = rest.indexOf('-');
+                            if (separator <= 0) return Long.MAX_VALUE;
+                            try {
+                                return Math.abs(Long.parseLong(rest.substring(0, separator)) - evidenceTime);
+                            } catch (NumberFormatException ignored) {
+                                return Long.MAX_VALUE;
+                            }
+                        })).orElse(null);
+                if (nearest == null) {
+                    result.complete(java.util.Optional.empty());
+                    return;
+                }
+                String name = nearest.getFileName().toString();
+                String rest = name.substring(prefix.length());
+                int separator = rest.indexOf('-');
+                long clipTime = separator <= 0 ? Long.MIN_VALUE
+                        : Long.parseLong(rest.substring(0, separator));
+                if (Math.abs(clipTime - evidenceTime) > 5_000L) {
+                    result.complete(java.util.Optional.empty());
+                    return;
+                }
+                ReplayClip clip = new ReplayClipReader(directory).read(nearest);
+                result.complete(java.util.Optional.of(clip));
+            } catch (Exception error) {
+                result.completeExceptionally(error);
+            }
+        });
+        return result;
     }
 
     public void quit(UUID uuid) {
