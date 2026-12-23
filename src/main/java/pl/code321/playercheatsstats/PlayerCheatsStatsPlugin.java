@@ -70,6 +70,26 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
             });
         };
         Bukkit.getScheduler().runTaskTimer(this, purge, 100L, 20L * 60 * 60 * 6);
+
+        long backupTicks = Math.max(5, config.database().getInt("backup-minutes", 60)) * 1200L;
+        int backupsToKeep = Math.max(1, config.database().getInt("backups-to-keep", 12));
+        File backupDirectory = new File(getDataFolder(), "backups");
+        Bukkit.getScheduler().runTaskTimer(this, () ->
+                database.backup(backupDirectory, backupsToKeep).exceptionally(error -> {
+                    getLogger().log(Level.WARNING, "Scheduled database backup failed", error);
+                    return null;
+                }), backupTicks, backupTicks);
+
+        database.integrityCheck().thenAccept(result -> {
+            if (!"ok".equalsIgnoreCase(result)) {
+                getLogger().severe("SQLite integrity check reported: " + result);
+            } else {
+                getLogger().info("SQLite integrity check passed.");
+            }
+        }).exceptionally(error -> {
+            getLogger().log(Level.SEVERE, "SQLite integrity check failed", error);
+            return null;
+        });
     }
 
     @Override
