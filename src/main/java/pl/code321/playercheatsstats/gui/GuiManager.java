@@ -35,7 +35,8 @@ public class GuiManager implements Listener {
         this.engine = engine;
         this.reports = reports;
         this.renderer = new PageRenderer(this, config);
-        long ticks = config.main().getInt("gui.auto-refresh-seconds", 5) * 20L;
+        int refreshSeconds = config.main().getInt("gui.auto-refresh-seconds", 2);
+        long ticks = refreshSeconds <= 0 ? 0 : Math.min(2, refreshSeconds) * 20L;
         if (ticks > 0) {
             Bukkit.getScheduler().runTaskTimer(plugin, () -> {
                 for (Player viewer : Bukkit.getOnlinePlayers()) {
