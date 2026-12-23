@@ -46,6 +46,8 @@ public class PlayerState {
     final Deque<Long> crystalUses = new ArrayDeque<>();
     final Deque<Long> anchorUses = new ArrayDeque<>();
     final Deque<Long> totemPops = new ArrayDeque<>();
+    final Deque<Long> fastTotemReplacements = new ArrayDeque<>();
+    long lastTotemPopAt;
 
     Location digBlock;
     long digStart;
