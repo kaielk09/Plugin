@@ -1,5 +1,6 @@
 plugins {
     id 'java'
+    id 'com.gradleup.shadow' version '8.3.6'
 }
 
 group = 'pl.code321'
@@ -15,7 +16,8 @@ dependencies {
 
     testImplementation 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
-    testImplementation 'org.xerial:sqlite-jdbc:3.49.1.0'
+    implementation 'org.xerial:sqlite-jdbc:3.49.1.0'
+    implementation 'com.github.cryptomorin:XSeries:13.7.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
@@ -30,4 +32,19 @@ tasks.withType(JavaCompile).configureEach {
 
 test {
     useJUnitPlatform()
+}
+
+shadowJar {
+    archiveClassifier = ''
+    relocate 'com.cryptomorin.xseries', 'pl.code321.playercheatsstats.libs.xseries'
+    relocate 'org.sqlite', 'pl.code321.playercheatsstats.libs.sqlite'
+    mergeServiceFiles()
+}
+
+tasks.named('jar') {
+    archiveClassifier = 'plain'
+}
+
+tasks.named('build') {
+    dependsOn tasks.named('shadowJar')
 }
