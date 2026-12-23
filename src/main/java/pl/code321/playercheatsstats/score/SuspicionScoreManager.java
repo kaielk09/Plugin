@@ -15,9 +15,16 @@ public class SuspicionScoreManager {
 
     public CheatSuspicionScore calculate(List<Evidence> evidence, Map<Category, Long> observations, long now) {
         Map<Category, CategoryScore> categories = new EnumMap<>(Category.class);
+        Map<Category, List<Evidence>> grouped = new EnumMap<>(Category.class);
+        for (Category category : Category.values()) grouped.put(category, new ArrayList<>());
+        for (Evidence item : evidence) {
+            List<Evidence> group = grouped.get(item.category());
+            if (group != null) group.add(item);
+        }
+
         long totalObservations = 0;
         for (Category category : Category.values()) {
-            List<Evidence> own = evidence.stream().filter(e -> e.category() == category).toList();
+            List<Evidence> own = grouped.get(category);
             long count = observations.getOrDefault(category, 0L);
             totalObservations += count;
             categories.put(category, new CategoryScore(category, categoryScore(own, now),
@@ -75,7 +82,9 @@ public class SuspicionScoreManager {
     }
 
     private int confidence(List<Evidence> evidence, long observations) {
-        double quality = evidence.stream().mapToDouble(Evidence::quality).average().orElse(1);
+        double qualityTotal = 0;
+        for (Evidence item : evidence) qualityTotal += item.quality();
+        double quality = evidence.isEmpty() ? 1.0 : qualityTotal / evidence.size();
         return (int) Math.round(100 * dataConfidence(observations) * (0.5 + 0.5 * quality));
     }
 
