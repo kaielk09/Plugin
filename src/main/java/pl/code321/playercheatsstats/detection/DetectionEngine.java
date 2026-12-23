@@ -93,6 +93,10 @@ public class DetectionEngine {
         return states.get(player.getUniqueId());
     }
 
+    boolean isCurrent(Player player, PlayerState expected) {
+        return player != null && expected != null && states.get(player.getUniqueId()) == expected;
+    }
+
     boolean enabled(Category category) {
         return config.module(category);
     }
