@@ -2,7 +2,7 @@
 language: pl
 gui:
   # 0 disables automatic refreshing of open panels
-  auto-refresh-seconds: 5
+  auto-refresh-seconds: 2
   # Legacy color code used for titles
   accent-color: '&b'
   background-material: BLACK_STAINED_GLASS_PANE
