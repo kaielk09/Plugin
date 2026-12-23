@@ -172,22 +172,55 @@ public class GuiManager implements Listener {
                     lore.add("§7Gracz: §f" + menu.data.profile().name());
                     lore.add("§7Priorytet kontroli: §f" + strength + "/100");
                     lore.add("§7Zdarzenia: §f" + analysis.eventsAnalyzed());
+
+                    analysis.findings().stream()
+                            .filter(finding -> !finding.patternId().equals("REVIEW_PRIORITY")
+                                    && finding.signalStrength() > 0)
+                            .sorted(java.util.Comparator.comparingInt(AIAnalyzer.Finding::signalStrength).reversed())
+                            .limit(2)
+                            .forEach(finding -> {
+                                lore.add("§6" + aiFindingLabel(finding.patternId())
+                                        + " §7(" + finding.signalStrength() + "/100)");
+                                finding.reasons().stream().limit(1)
+                                        .map(reason -> "§8" + reason)
+                                        .forEach(lore::add);
+                            });
                     if (priority != null) {
                         priority.reasons().stream().limit(2)
                                 .map(reason -> "§8" + reason)
                                 .forEach(lore::add);
                     }
                     lore.add("§8Wynik to wskazówka, nie dowód ani procent pewności.");
+
+                    boolean enoughData = analysis.findings().stream().anyMatch(finding ->
+                            switch (finding.patternId()) {
+                                case "AUTOTOTEM", "AUTOCLICKER_TIMING", "INVENTORY_MACRO_TIMING",
+                                     "AUTOCRYSTAL", "AUTOANCHOR", "MOVEMENT_SPEED_OUTLIER" ->
+                                        finding.status() != AIAnalyzer.PatternStatus.INSUFFICIENT_DATA;
+                                default -> false;
+                            });
                     if (suspicious) {
                         displayAiResult(menu, "RED_DYE", "§cPCS AI: PODEJRZANE SYGNAŁY", lore);
                     } else if (strength > 0) {
                         displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: SŁABY SYGNAŁ", lore);
-                    } else if (analysis.eventsAnalyzed() == 0) {
+                    } else if (!enoughData) {
                         displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: ZA MAŁO DANYCH", lore);
                     } else {
                         displayAiResult(menu, "LIME_DYE", "§aPCS AI: BRAK MOCNYCH SYGNAŁÓW", lore);
                     }
                 }));
+    }
+
+    private String aiFindingLabel(String patternId) {
+        return switch (patternId) {
+            case "AUTOTOTEM" -> "Szybka wymiana totemu";
+            case "AUTOCLICKER_TIMING" -> "Regularność ataków";
+            case "INVENTORY_MACRO_TIMING" -> "Regularność ekwipunku";
+            case "AUTOCRYSTAL" -> "Seria użyć kryształów";
+            case "AUTOANCHOR" -> "Seria użyć kotwic";
+            case "MOVEMENT_SPEED_OUTLIER" -> "Nietypowy wzorzec ruchu";
+            default -> patternId;
+        };
     }
 
     private void displayAiResult(Menu menu, String material, String title, java.util.List<String> lore) {
