@@ -18,6 +18,8 @@ public class InteractionAnalyzer {
     InteractionAnalyzer(DetectionEngine engine, ConfigurationManager config) {
         this.engine = engine;
         this.maxPlaces = (int) config.threshold("max-places-per-second", 14);
+        this.maxCrystalUses = Math.max(3, (int) config.threshold("max-crystal-uses-per-2s", 8));
+        this.maxAnchorUses = Math.max(3, (int) config.threshold("max-anchor-uses-per-2s", 8));
     }
 
     public void place(Player player) {
