@@ -24,6 +24,7 @@ thresholds:
   max-places-per-second: 14
   max-crystal-uses-per-2s: 8
   max-anchor-uses-per-2s: 8
+  interaction-range-tolerance: 0.75
   baseline-z-score: 4.0
   min-samples-for-pattern: 8
   max-ping-for-analysis: 300
