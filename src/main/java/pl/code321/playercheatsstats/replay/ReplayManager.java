@@ -113,9 +113,8 @@ public final class ReplayManager {
      * Starts a short capture around an accepted detection. Multiple detections for
      * the same player within the configured grouping window share one dormant clip.
      */
-    public void capture(Player player, String type, String context, long eventTime) {
-        if (!enabled || player == null || !player.isOnline()) return;
-        UUID uuid = player.getUniqueId();
+    public void capture(UUID uuid, String type, String context, long eventTime) {
+        if (!enabled || uuid == null) return;
         long previous = lastCapture.getOrDefault(uuid, 0L);
         if (eventTime - previous < 2_500L) return;
         lastCapture.put(uuid, eventTime);
