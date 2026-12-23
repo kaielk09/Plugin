@@ -7,7 +7,7 @@ PlayerCHEATSstats is a passive, evidence-based analytics plugin. It does not can
 | Area | Signals | Evidence notes |
 |---|---|---|
 | Movement | Sustained speed, hovering, unusual ascent, movement through cobwebs | Cobweb speed uses a separate window and accounts for movement-speed attribute and Weaving. Extreme measured excess is marked critical. |
-| Combat | Melee reach, attack/swing rate, attack intervals, multi-target timing, hits outside view | Reach uses the target bounding box, item attack-range component, ping and target velocity. A single extreme excess can be critical. |
+| Combat | Melee reach, attack/swing rate, attack intervals, multi-target timing, hits outside view, repeated hits without line of sight, rapid crystal/anchor interactions, repeated totem pops | Reach uses the target bounding box, item attack-range component, ping and target velocity. Occluded hits require repeated hits on the same target. Crystal/anchor/totem patterns are weak automation indicators, not proof of AutoCrystal, AutoAnchor or AutoTotem. |
 | Aim | Camera snap patterns, repeated rotation steps, near-perfect tracking of moving targets | Patterns need repeated samples; sensitivity and skilled play can resemble them. |
 | Interaction | Placement rate, repeated interaction rhythm, distant block interaction, inventory click rate | These are statistical signals, not proof of Scaffold or automation. |
 | Mining | Server-estimated break speed, instant-break decision, hidden-ore ratio | Break-time estimates include tool, enchantments and potion effects through Paper's Block#getBreakSpeed. Extreme instant breaks require a slow server estimate and low ping. Ore ratios remain weak evidence. |
@@ -21,7 +21,8 @@ The plugin must not claim confirmed detection for these without a trustworthy ad
 - Timer and packet-rate manipulation: high-level Bukkit events do not expose enough packet timing.
 - Scaffold: placement patterns can be produced by normal bridging and need more context than BlockPlaceEvent alone.
 - Freecam, ghost-hand, packet spoofing and inventory protocol exploits: ordinary Bukkit events do not expose enough client protocol state.
-- AutoFish, AutoTotem, AutoSoup and generic macros: repetitive actions alone are not proof.
+- AutoTotem: Bukkit can observe a totem activation but cannot reliably see client-side offhand replacement timing; repeated pops are only a weak signal. AutoCrystal and AutoAnchor: repeated use events are measurable, but legitimate fast combat can look similar; the plugin labels these as patterns, not confirmed cheats.
+- AutoFish, AutoSoup and generic macros: repetitive actions alone are not proof.
 - X-Ray: ore discovery ratios are statistical hints only; caves, world generation, resource packs and exploration routes affect them.
 
 ## Score and evidence policy
