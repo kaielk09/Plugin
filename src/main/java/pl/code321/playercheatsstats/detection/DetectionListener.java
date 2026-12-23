@@ -53,6 +53,7 @@ public class DetectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onVelocity(PlayerVelocityEvent event) {
+        engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.PLAYER_VELOCITY, System.currentTimeMillis());
         engine.movement().exempt(event.getPlayer(), 2000 + (long) (event.getVelocity().length() * 1500));
     }
 
@@ -66,6 +67,7 @@ public class DetectionListener implements Listener {
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent event) {
+        engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.PLAYER_RESPAWN, System.currentTimeMillis());
         engine.movement().exempt(event.getPlayer(), 3000);
     }
 
