@@ -113,7 +113,17 @@ class AIAnalyzerTest {
         var result = SignalFusion.summarize(findings);
         assertEquals(40, result.signalStrength());
         assertEquals(1, result.matchedSequences());
-        assertEquals(AIAnalyzer.PatternStatus.WEAK_SIGNAL, result.status());
+        assertEquals(AIAnalyzer.PatternStatus.REPEATED_SIGNAL, result.status());
+    }
+
+    @Test
+    void oneStrongRepeatedPatternCanRaiseReviewPriority() {
+        var findings = List.of(new AIAnalyzer.Finding(
+                "AUTOTOTEM", AIAnalyzer.PatternStatus.REPEATED_SIGNAL, 45, 3,
+                List.of("powtarzalne wymiany")));
+        var result = SignalFusion.summarize(findings);
+        assertEquals(AIAnalyzer.PatternStatus.REPEATED_SIGNAL, result.status());
+        assertEquals(45, result.signalStrength());
     }
 
     @Test
