@@ -19,6 +19,9 @@ public class PlayerState {
     int fastWindows;
     int hoverTicks;
     double airRise;
+    long cobwebWindowStart;
+    double cobwebDistance;
+    int cobwebFastWindows;
 
     final Deque<Long> swings = new ArrayDeque<>();
     final Deque<Long> attackIntervals = new ArrayDeque<>();
@@ -57,6 +60,7 @@ public class PlayerState {
         this.session = session;
         this.lastFlush = now;
         this.windowStart = now;
+        this.cobwebWindowStart = now;
     }
 
     void observe(Category category) {
@@ -70,6 +74,9 @@ public class PlayerState {
         airRise = 0;
         windowDistance = 0;
         windowStart = System.currentTimeMillis();
+        cobwebDistance = 0;
+        cobwebFastWindows = 0;
+        cobwebWindowStart = windowStart;
     }
 
     static void trim(Deque<Long> times, long now, long window) {
