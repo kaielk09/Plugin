@@ -20,17 +20,34 @@ public class AimAnalyzer {
         PlayerState state = engine.state(player);
         if (state == null || !engine.enabled(Category.AIM) || player.isInsideVehicle()) return;
         float yaw = Stats.yawDelta(from.getYaw(), to.getYaw());
-        if (yaw == 0) return;
+        float pitch = to.getPitch() - from.getPitch();
+        if (yaw == 0 && pitch == 0) return;
         long now = System.currentTimeMillis();
-        // Only camera movement around a fight is analysed.
+        // Only camera movement around a fight is analysed. Pitch-only aim changes
+        // are important too; ignoring them misses vertical snap/step patterns.
         if (now - state.lastAttack > 3000) return;
-        if (Math.abs(yaw) > 60) state.lastSnap = now;
-        PlayerState.push(state.yawSteps, yaw, 40);
-        if (state.yawSteps.size() == 40) {
-            int identical = Stats.identicalSteps(state.yawSteps);
-            if (identical >= 14) {
-                engine.flag(player, state, AnomalyType.AIM_CONSTANT_STEP, "Powtarzalne ruchy kamery: " + identical + " z 40 kroków miało niemal identyczną wartość");
-                state.yawSteps.clear();
+        if (Math.abs(yaw) > 60 || Math.abs(pitch) > 35) state.lastSnap = now;
+
+        if (yaw != 0) {
+            PlayerState.push(state.yawSteps, yaw, 40);
+            if (state.yawSteps.size() == 40) {
+                int identical = Stats.identicalSteps(state.yawSteps);
+                if (identical >= 14) {
+                    engine.flag(player, state, AnomalyType.AIM_CONSTANT_STEP,
+                            "Powtarzalne poziome ruchy kamery: " + identical + " z 40 kroków miało niemal identyczną wartość");
+                    state.yawSteps.clear();
+                }
+            }
+        }
+        if (pitch != 0) {
+            PlayerState.push(state.pitchSteps, pitch, 40);
+            if (state.pitchSteps.size() == 40) {
+                int identical = Stats.identicalSteps(state.pitchSteps);
+                if (identical >= 14) {
+                    engine.flag(player, state, AnomalyType.AIM_CONSTANT_PITCH_STEP,
+                            "Powtarzalne pionowe ruchy kamery: " + identical + " z 40 kroków miało niemal identyczną wartość");
+                    state.pitchSteps.clear();
+                }
             }
         }
     }
