@@ -8,8 +8,8 @@ public class ServerConditions {
     private final int maxPing;
 
     public ServerConditions(double minTps, int maxPing) {
-        this.minTps = minTps;
-        this.maxPing = maxPing;
+        this.minTps = Math.max(1.0, Math.min(20.0, minTps));
+        this.maxPing = Math.max(50, maxPing);
     }
 
     /** 0 means the measurement is unusable; otherwise a multiplier for measurement quality. */
@@ -18,7 +18,8 @@ public class ServerConditions {
     }
 
     public double quality(double tps, double mspt, int ping) {
-        if (tps < minTps || mspt > 60 || ping > maxPing) return 0;
+        if (!Double.isFinite(tps) || !Double.isFinite(mspt) || ping < 0
+                || tps < minTps || mspt > 60 || ping > maxPing) return 0;
         double quality = 1;
         if (tps < 19 || mspt > 45) quality *= 0.7;
         if (ping > 150) quality *= 0.6;
