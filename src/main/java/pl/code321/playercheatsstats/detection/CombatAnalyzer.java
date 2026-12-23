@@ -1,6 +1,8 @@
 package pl.code321.playercheatsstats.detection;
 
 import com.cryptomorin.xseries.XAttribute;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.AttackRange;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -16,11 +18,13 @@ public class CombatAnalyzer {
     private final DetectionEngine engine;
     private final int maxCps;
     private final double reachTolerance;
+    private final double extremeReachMargin;
 
     CombatAnalyzer(DetectionEngine engine, ConfigurationManager config) {
         this.engine = engine;
         this.maxCps = (int) config.threshold("max-clicks-per-second", 20);
         this.reachTolerance = Math.min(0.35, config.threshold("reach-tolerance", 0.35));
+        this.extremeReachMargin = Math.max(0.5, config.threshold("extreme-reach-margin", 1.0));
     }
 
     public void swing(Player player) {
@@ -78,12 +82,27 @@ public class CombatAnalyzer {
                 Math.max(box.getMinY(), Math.min(eye.getY(), box.getMaxY())),
                 Math.max(box.getMinZ(), Math.min(eye.getZ(), box.getMaxZ())));
         double distance = eye.distance(closest);
+
+        // 1.21.11 allows an item to override the normal melee reach with minecraft:attack_range.
+        // Respect that server-defined value so custom datapack weapons are not falsely flagged.
         double range = XAttribute.of("entity_interaction_range").map(XAttribute::get).map(player::getAttribute)
                 .map(a -> a.getValue()).orElse(3.0);
+        AttackRange itemRange = player.getInventory().getItemInMainHand().getData(DataComponentTypes.ATTACK_RANGE);
+        if (itemRange != null) range = itemRange.maxReach();
+
         // Latency lets a moving target be further away on the server than on the attacker's screen.
         double allowed = range + reachTolerance + Math.min(0.5, player.getPing() / 500.0)
                 + Math.min(0.5, target.getVelocity().length());
-        if (distance > allowed) {
+        if (distance > allowed + extremeReachMargin) {
+            // A single hit far beyond even the latency/motion allowance is a critical signal.
+            state.reachHits.clear();
+            state.reachTarget = null;
+            engine.flag(player, state, AnomalyType.REACH, String.format(Locale.ROOT,
+                    "[EXTREME_REACH] Jedno trafienie z %.2f bloku; dozwolony zasięg z tolerancją: %.2f bloku; "
+                            + "przekroczenie: %.2f bloku; ping: %d ms; przedmiot: %s",
+                    distance, allowed, distance - allowed, player.getPing(),
+                    player.getInventory().getItemInMainHand().getType()));
+        } else if (distance > allowed) {
             if (!target.getUniqueId().equals(state.reachTarget)) {
                 state.reachHits.clear();
                 state.reachTarget = target.getUniqueId();
@@ -92,7 +111,8 @@ public class CombatAnalyzer {
             PlayerState.trim(state.reachHits, now, 15_000);
             if (state.reachHits.size() >= 2) {
                 engine.flag(player, state, AnomalyType.REACH, String.format(Locale.ROOT,
-                        "Odległość od celu: %.2f bloku; dozwolony zasięg: %.2f bloku; ping: %d ms; 2 trafienia w tego samego celu poza zasięgiem w 15 s",
+                        "Odległość od celu: %.2f bloku; dozwolony zasięg: %.2f bloku; ping: %d ms; "
+                                + "2 trafienia w tego samego celu poza zasięgiem w 15 s",
                         distance, allowed, player.getPing()));
                 state.reachHits.clear();
                 state.reachTarget = null;
