@@ -133,7 +133,8 @@ class PageRenderer {
         List<String> lore = scoreLore(score.score(), score.confidence(), score.observations());
         lore.add(t("updated", Format.date(score.calculatedAt())));
         lore.add(t("not-proof"));
-        set(menu, slot, level.pane(), level.color() + "&l" + t("css") + " " + score.score() + "%", lore);
+        String label = score.score() > 80 ? "&c&lCHEATER • " : "";
+        set(menu, slot, level.pane(), level.color() + "&l" + label + t("css") + " " + score.score() + "%", lore);
     }
 
     private void categoryCard(Menu menu, int slot, Category category) {
