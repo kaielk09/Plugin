@@ -39,7 +39,7 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
         }
         SuspicionScoreManager scores = new SuspicionScoreManager(config.scoreSettings());
         EvidenceManager evidence = new EvidenceManager(database, scores,
-                config.analytics().getLong("score.evidence-cooldown-seconds", 20) * 1000,
+                Math.min(5L, config.analytics().getLong("score.evidence-cooldown-seconds", 5)) * 1000,
                 config.database().getInt("max-evidence-loaded", 500));
         HistoryManager history = new HistoryManager();
         AltAccountManager alts = new AltAccountManager(config.privacy().getBoolean("alt-analysis", true));
