@@ -28,6 +28,16 @@ public final class Stats {
         return best;
     }
 
+    /** Euclidean distance from a point to the nearest point on an axis-aligned box. */
+    public static double distanceToBox(double px, double py, double pz,
+                                       double minX, double minY, double minZ,
+                                       double maxX, double maxY, double maxZ) {
+        double dx = Math.max(minX - px, Math.max(0, px - maxX));
+        double dy = Math.max(minY - py, Math.max(0, py - maxY));
+        double dz = Math.max(minZ - pz, Math.max(0, pz - maxZ));
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
     public static float yawDelta(float from, float to) {
         float delta = (to - from) % 360f;
         if (delta > 180f) delta -= 360f;
