@@ -73,6 +73,50 @@ class AIAnalyzerTest {
         assertTrue(result.eventsAnalyzed() <= AIAnalyzer.MAX_EVENTS);
     }
     @Test
+    void irregularSwingTimingIsNotFlaggedAsStableAutomation() {
+        var events = new java.util.ArrayList<AIAnalyzer.Event>();
+        for (int i = 0; i < 40; i++) {
+            events.add(new AIAnalyzer.Event(1_000L + i * 100L + (i % 2) * 25L,
+                    AIAnalyzer.EventType.PLAYER_SWING));
+        }
+        var world = java.util.UUID.randomUUID();
+        var frame = new pl.code321.playercheatsstats.replay.ReplayFrame(
+                1_000L, world, 0, 64, 0, 0, 0, 0, 0, 0, true);
+        var clip = new pl.code321.playercheatsstats.replay.ReplayClip(
+                java.util.UUID.randomUUID(), 1_000L, "AIM_TEST", "", List.of(frame), events);
+        var finding = analyzer.analyzeReplay(clip).findings().stream()
+                .filter(item -> item.patternId().equals("AUTOCLICKER_TIMING")).findFirst().orElseThrow();
+        assertEquals(AIAnalyzer.PatternStatus.NO_PATTERN, finding.status());
+    }
+
+    @Test
+    void twoWeakIndependentSignalsDoNotBecomeRepeatedSignalByCountAlone() {
+        var findings = List.of(
+                new AIAnalyzer.Finding("MOVEMENT_SPEED_OUTLIER", AIAnalyzer.PatternStatus.WEAK_SIGNAL,
+                        20, 3, List.of("movement")),
+                new AIAnalyzer.Finding("AUTOCLICKER_TIMING", AIAnalyzer.PatternStatus.WEAK_SIGNAL,
+                        20, 30, List.of("rhythm"))
+        );
+        var result = SignalFusion.summarize(findings);
+        assertEquals(AIAnalyzer.PatternStatus.WEAK_SIGNAL, result.status());
+        assertEquals(25, result.signalStrength());
+    }
+
+    @Test
+    void correlatedCrystalAndAnchorSignalsShareOneFusionDomain() {
+        var findings = List.of(
+                new AIAnalyzer.Finding("AUTOCRYSTAL", AIAnalyzer.PatternStatus.REPEATED_SIGNAL,
+                        40, 2, List.of("crystal")),
+                new AIAnalyzer.Finding("AUTOANCHOR", AIAnalyzer.PatternStatus.WEAK_SIGNAL,
+                        25, 1, List.of("anchor"))
+        );
+        var result = SignalFusion.summarize(findings);
+        assertEquals(40, result.signalStrength());
+        assertEquals(1, result.matchedSequences());
+        assertEquals(AIAnalyzer.PatternStatus.WEAK_SIGNAL, result.status());
+    }
+
+    @Test
     void replayAnalysisFindsRegularSwingTimingAsWeakSignal() {
         var events = new java.util.ArrayList<AIAnalyzer.Event>();
         for (int i = 0; i < 30; i++) {
