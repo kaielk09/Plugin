@@ -100,7 +100,7 @@ class PageRenderer {
         boolean active = menu.view.tab() == tab;
         String prefix = active ? "&b&l◆ " : "&7";
         button(menu, slot, tab.icon, prefix + t("tab." + tab),
-                List.of(active ? "&bAktualnie otwarte" : "&8Kliknij, aby przejść"),
+                List.of(active ? t("current-tab") : t("open-tab")),
                 click -> gui.show(menu, Menu.View.of(tab), true));
     }
 
@@ -160,7 +160,7 @@ class PageRenderer {
         for (int i = 0; i < slots.length; i++) categoryCard(menu, slots[i], Category.values()[i]);
 
         set(menu, 28, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("summary"),
-                List.of("&8Wyniki według kategorii"));
+                List.of(t("category-summary-hint")));
         List<String> summary = new ArrayList<>();
         for (CategoryScore c : score.categories().values()) {
             summary.add("&7" + config.text("category." + c.category()));
@@ -168,7 +168,7 @@ class PageRenderer {
         }
         set(menu, 29, "MAP", accent() + "&l" + t("summary"), summary);
         set(menu, 30, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("latest"),
-                List.of("&8Ostatni zarejestrowany sygnał"));
+                List.of(t("latest-hint")));
         if (data.evidence().isEmpty()) {
             set(menu, 31, "GRAY_DYE", accent() + t("latest"), List.of(t("none")));
         } else {
@@ -176,7 +176,7 @@ class PageRenderer {
         }
         var p = data.profile();
         set(menu, 32, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("profile"),
-                List.of("&8Statystyki konta"));
+                List.of(t("profile-hint")));
         set(menu, 33, "CLOCK", accent() + t("profile"), List.of(t("first-join", Format.date(p.firstJoin())),
                 t("last-join", Format.date(p.lastJoin())), t("sessions", p.sessions()),
                 t("playtime", Format.duration(p.playtime()))));
@@ -202,10 +202,10 @@ class PageRenderer {
     private void category(Menu menu, Category category) {
         CategoryScore score = menu.data.score().categories().get(category);
         set(menu, 10, "BOOK", "&b&l" + config.text("category." + category),
-                List.of("&8Szczegółowa analiza kategorii"));
+                List.of(t("category-detail-hint")));
         set(menu, 12, level(score.score()).pane(), level(score.score()).color() + "&lWynik: " + score.score() + "%",
                 scoreLore(score.score(), score.confidence(), score.observations()));
-        set(menu, 14, "EXPERIENCE_BOTTLE", "&bPewność analizy",
+        set(menu, 14, "EXPERIENCE_BOTTLE", "&b" + t("analysis-confidence"),
                 List.of(Format.bar(score.confidence(), accent()), t("observations", score.observations())));
         set(menu, 16, "WRITABLE_BOOK", "&b" + t("evidence-count", score.evidenceCount()),
                 List.of(t("all-evidence"), t("open")));
@@ -214,11 +214,11 @@ class PageRenderer {
 
         var own = menu.data.evidence().stream().filter(e -> e.category() == category).limit(7).toList();
         set(menu, 18, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("latest"),
-                List.of("&8Ostatnie zarejestrowane zdarzenia"));
+                List.of(t("recent-category-hint")));
         if (own.isEmpty()) set(menu, 22, "GRAY_DYE", accent() + t("latest"), List.of(t("none")));
         for (int i = 0; i < own.size(); i++) evidenceItem(menu, 19 + i, own.get(i));
         set(menu, 26, "LIGHT_BLUE_STAINED_GLASS_PANE", "&b&l" + t("score-history"),
-                List.of("&8Zmiany wyniku w czasie"));
+                List.of(t("score-history-hint")));
         chart(menu, 27, category.ordinal());
     }
 
@@ -364,10 +364,8 @@ class PageRenderer {
             set(menu, 22, "GRAY_DYE", t("reports-empty"), List.of(t("report-empty-hint")));
             return;
         }
-        for (int i = 0; i < Math.min(7, names.size()); i++) {
-            set(menu, 19 + i, "PAPER", "&f" + t("report-file") + " #" + (i + 1),
-                    List.of("&7" + names.get(i), t("report-stored")));
-        }
+        paginate(menu, names, (slot, name) -> set(menu, slot, "PAPER", "&f" + t("report-file"),
+                List.of("&7" + name, t("report-stored"))));
     }
 
     private void set(Menu menu, int slot, String material, String name, List<String> lore) {
