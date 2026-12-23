@@ -6,7 +6,6 @@ modules:
   mining: true
   behavior: true
 
-# Lower bounds of the levels: low, medium, high, critical
 levels: [20, 40, 60, 80]
 
 score:
@@ -17,22 +16,16 @@ score:
   confidence-observations: 300
 
 thresholds:
-  # Movement: conservative server-side observation thresholds.
   max-speed: 8.0
-  # Combat: suspicious attack-rate threshold; never a standalone proof.
+  max-cobweb-speed: 3.2
   max-clicks-per-second: 20
   reach-tolerance: 0.35
-  # Extra distance beyond ping/motion allowance that makes one reach hit critical.
   extreme-reach-margin: 1.0
   max-places-per-second: 14
   baseline-z-score: 4.0
-
-  # Evidence quality gates. Values outside these limits are not scored.
   min-samples-for-pattern: 8
   max-ping-for-analysis: 300
   max-mspt-for-analysis: 60
-
-  # False-positive protection.
   new-player-grace-seconds: 5
   repeat-confirmations: 3
   baseline-min-samples: 30
