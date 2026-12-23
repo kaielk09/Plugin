@@ -105,6 +105,55 @@ class AIAnalyzerTest {
     }
 
     @Test
+    void movementOutlierRequiresSeveralContinuousIntervals() {
+        var world = java.util.UUID.randomUUID();
+        var frames = new java.util.ArrayList<pl.code321.playercheatsstats.replay.ReplayFrame>();
+        for (int i = 0; i < 6; i++) {
+            frames.add(new pl.code321.playercheatsstats.replay.ReplayFrame(
+                    1_000L + i * 100L, world, i * 1.5, 64, 0, 0, 0, 0, 0, 0, false));
+        }
+        var clip = new pl.code321.playercheatsstats.replay.ReplayClip(
+                java.util.UUID.randomUUID(), 1_000L, "MOVEMENT_TEST", "", frames, List.of());
+        var finding = analyzer.analyzeReplay(clip).findings().stream()
+                .filter(item -> item.patternId().equals("MOVEMENT_SPEED_OUTLIER"))
+                .findFirst().orElseThrow();
+        assertEquals(AIAnalyzer.PatternStatus.WEAK_SIGNAL, finding.status());
+    }
+
+    @Test
+    void movementTeleportDiscontinuityIsNotCountedAsSpeedEvidence() {
+        var world = java.util.UUID.randomUUID();
+        var frames = List.of(
+                new pl.code321.playercheatsstats.replay.ReplayFrame(1_000L, world, 0, 64, 0, 0, 0, 0, 0, 0, false),
+                new pl.code321.playercheatsstats.replay.ReplayFrame(1_100L, world, 100, 64, 0, 0, 0, 0, 0, 0, false),
+                new pl.code321.playercheatsstats.replay.ReplayFrame(1_200L, world, 101, 64, 0, 0, 0, 0, 0, 0, false)
+        );
+        var clip = new pl.code321.playercheatsstats.replay.ReplayClip(
+                java.util.UUID.randomUUID(), 1_000L, "TELEPORT_TEST", "", frames, List.of());
+        var finding = analyzer.analyzeReplay(clip).findings().stream()
+                .filter(item -> item.patternId().equals("MOVEMENT_SPEED_OUTLIER"))
+                .findFirst().orElseThrow();
+        assertNotEquals(AIAnalyzer.PatternStatus.WEAK_SIGNAL, finding.status());
+    }
+
+    @Test
+    void movementExemptionSuppressesSpeedSignalAroundTeleport() {
+        var world = java.util.UUID.randomUUID();
+        var frames = new java.util.ArrayList<pl.code321.playercheatsstats.replay.ReplayFrame>();
+        for (int i = 0; i < 6; i++) {
+            frames.add(new pl.code321.playercheatsstats.replay.ReplayFrame(
+                    1_000L + i * 100L, world, i * 1.5, 64, 0, 0, 0, 0, 0, 0, false));
+        }
+        var events = List.of(new AIAnalyzer.Event(1_250L, AIAnalyzer.EventType.PLAYER_TELEPORT));
+        var clip = new pl.code321.playercheatsstats.replay.ReplayClip(
+                java.util.UUID.randomUUID(), 1_000L, "TELEPORT_TEST", "", frames, events);
+        var finding = analyzer.analyzeReplay(clip).findings().stream()
+                .filter(item -> item.patternId().equals("MOVEMENT_SPEED_OUTLIER"))
+                .findFirst().orElseThrow();
+        assertNotEquals(AIAnalyzer.PatternStatus.WEAK_SIGNAL, finding.status());
+    }
+
+    @Test
     void replayWithoutEventsDoesNotInventCheatFindings() {
         var clip = new pl.code321.playercheatsstats.replay.ReplayClip(
                 java.util.UUID.randomUUID(), 2_000L, "SPEED_SUSTAINED", "", List.of(), List.of());

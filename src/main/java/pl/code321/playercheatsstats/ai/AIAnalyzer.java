@@ -32,7 +32,15 @@ public final class AIAnalyzer {
         BLOCK_PLACE,
         BLOCK_BREAK,
         CRYSTAL_USE,
-        ANCHOR_USE
+        ANCHOR_USE,
+        PLAYER_TELEPORT,
+        GAME_MODE_CHANGE,
+        FLIGHT_TOGGLE,
+        GLIDE_TOGGLE,
+        RIPTIDE,
+        VEHICLE_EXIT,
+        SPRINT_TOGGLE,
+        SNEAK_TOGGLE
     }
 
     public enum PatternStatus {
@@ -116,6 +124,7 @@ public final class AIAnalyzer {
             findings.add(analyzeInventoryRhythm(clip.aiEvents()));
             findings.add(analyzeBurst(clip.aiEvents(), EventType.CRYSTAL_USE, "AUTOCRYSTAL", 8));
             findings.add(analyzeBurst(clip.aiEvents(), EventType.ANCHOR_USE, "AUTOANCHOR", 8));
+            findings.add(new CombatPatternAnalyzer().analyze(clip.aiEvents()));
             eventCount = eventAnalysis.eventsAnalyzed();
             truncated = eventAnalysis.truncated();
         } else {
@@ -123,6 +132,7 @@ public final class AIAnalyzer {
                     List.of("Klip nie zawiera zarejestrowanych zdarzeń ekwipunku i walki.",
                             "Nie można na jego podstawie ocenić AutoTotem ani innych wzorców zdarzeń.")));
         }
+        findings.add(new MovementPatternAnalyzer().analyze(clip.frames(), clip.aiEvents()));
         if (!clip.frames().isEmpty()) {
             double maxHorizontal = 0.0, sumHorizontal = 0.0, maxVertical = 0.0;
             int valid = 0, worldChanges = 0;
@@ -150,6 +160,7 @@ public final class AIAnalyzer {
             findings.add(new Finding("MOVEMENT_TELEMETRY", PatternStatus.INSUFFICIENT_DATA, 0, 0,
                     List.of("Klip nie zawiera próbek ruchu.")));
         }
+        findings.add(SignalFusion.summarize(findings));
         return new Analysis(eventCount, findings, truncated);
     }
 
@@ -245,6 +256,7 @@ public final class AIAnalyzer {
     private Finding analyzeActionContext(List<Event> events) {
         int damage = 0, attacks = 0, swings = 0, inventory = 0, hotbar = 0;
         int interactions = 0, places = 0, breaks = 0, crystals = 0, anchors = 0;
+        int teleports = 0, gameModes = 0, flight = 0, glides = 0, sprint = 0, sneak = 0, vehicles = 0;
         for (Event event : events) {
             switch (event.type()) {
                 case DAMAGE_RECEIVED -> damage++;
@@ -257,6 +269,13 @@ public final class AIAnalyzer {
                 case BLOCK_BREAK -> breaks++;
                 case CRYSTAL_USE -> crystals++;
                 case ANCHOR_USE -> anchors++;
+                case PLAYER_TELEPORT -> teleports++;
+                case GAME_MODE_CHANGE -> gameModes++;
+                case FLIGHT_TOGGLE -> flight++;
+                case GLIDE_TOGGLE, RIPTIDE -> glides++;
+                case SPRINT_TOGGLE -> sprint++;
+                case SNEAK_TOGGLE -> sneak++;
+                case VEHICLE_EXIT -> vehicles++;
                 default -> { }
             }
         }
@@ -267,6 +286,10 @@ public final class AIAnalyzer {
                                 + ", interakcje " + interactions + ", postawione bloki " + places
                                 + ", zniszczone bloki " + breaks + ".",
                         "Użycia kryształów " + crystals + ", kotwic " + anchors + ".",
+                        "Kontekst ruchu: teleporty " + teleports + ", zmiany trybu " + gameModes
+                                + ", lot " + flight + ", elytra/riptide " + glides
+                                + ", wyjścia z pojazdu " + vehicles + ".",
+                        "Sprint " + sprint + ", kucanie " + sneak + ".",
                         "Są to zarejestrowane zdarzenia serwera; brak zdarzenia nie oznacza braku działania klienta."));
     }
 

@@ -47,6 +47,7 @@ public class DetectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onTeleport(PlayerTeleportEvent event) {
+        engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.PLAYER_TELEPORT, System.currentTimeMillis());
         engine.movement().exempt(event.getPlayer(), 3000);
     }
 
@@ -70,27 +71,36 @@ public class DetectionListener implements Listener {
 
     @EventHandler
     public void onGameMode(PlayerGameModeChangeEvent event) {
+        engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.GAME_MODE_CHANGE, System.currentTimeMillis());
         engine.movement().exempt(event.getPlayer(), 3000);
     }
 
     @EventHandler
     public void onFlight(PlayerToggleFlightEvent event) {
+        engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.FLIGHT_TOGGLE, System.currentTimeMillis());
         engine.movement().exempt(event.getPlayer(), 3000);
     }
 
     @EventHandler
     public void onGlide(EntityToggleGlideEvent event) {
-        if (event.getEntity() instanceof Player player) engine.movement().exempt(player, 4000);
+        if (event.getEntity() instanceof Player player) {
+            engine.recordAiEvent(player, AIAnalyzer.EventType.GLIDE_TOGGLE, System.currentTimeMillis());
+            engine.movement().exempt(player, 4000);
+        }
     }
 
     @EventHandler
     public void onRiptide(PlayerRiptideEvent event) {
+        engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.RIPTIDE, System.currentTimeMillis());
         engine.movement().exempt(event.getPlayer(), 4000);
     }
 
     @EventHandler
     public void onVehicleExit(VehicleExitEvent event) {
-        if (event.getExited() instanceof Player player) engine.movement().exempt(player, 2000);
+        if (event.getExited() instanceof Player player) {
+            engine.recordAiEvent(player, AIAnalyzer.EventType.VEHICLE_EXIT, System.currentTimeMillis());
+            engine.movement().exempt(player, 2000);
+        }
     }
 
     @EventHandler
@@ -114,6 +124,16 @@ public class DetectionListener implements Listener {
     public void onSwing(PlayerAnimationEvent event) {
         engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.PLAYER_SWING, System.currentTimeMillis());
         engine.combat().swing(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSprintToggle(PlayerToggleSprintEvent event) {
+        engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.SPRINT_TOGGLE, System.currentTimeMillis());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSneakToggle(PlayerToggleSneakEvent event) {
+        engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.SNEAK_TOGGLE, System.currentTimeMillis());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
