@@ -135,50 +135,59 @@ public class GuiManager implements Listener {
         if (!viewer.isOnline() || !viewer.hasPermission(PERMISSION)) return;
 
         displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: ANALIZUJĘ KLIP...",
-                java.util.List.of("§7Odczytuję zapisane dane...", "§8Wynik pojawi się tutaj przez 10 sekund."));
-        replays.loadNearestClip(evidence.uuid(), evidence.time()).whenComplete((clip, error) -> sync(() -> {
-            if (!viewer.isOnline() || !viewer.hasPermission(PERMISSION)) return;
-            if (error != null) {
-                plugin.getLogger().log(java.util.logging.Level.WARNING, "PCS AI replay analysis failed", error);
-                displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: BŁĄD ODCZYTU",
-                        java.util.List.of("§7Nie udało się odczytać klipu.", "§8Sprawdź log serwera."));
-                return;
-            }
-            if (clip == null || clip.isEmpty()) {
-                displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: BRAK KLIPU",
-                        java.util.List.of("§7Nie znaleziono klipu dla tego wykrycia.",
-                                "§8Replay musi być włączony i mieć zapisany klip."));
-                return;
-            }
+                java.util.List.of("§7Odczytuję i analizuję zapisane dane...",
+                        "§8Wynik pojawi się tutaj przez 10 sekund."));
 
-            AIAnalyzer.Analysis analysis = ai.analyzeReplay(clip.get());
-            AIAnalyzer.Finding priority = analysis.findings().stream()
-                    .filter(finding -> finding.patternId().equals("REVIEW_PRIORITY"))
-                    .findFirst().orElse(null);
-            int strength = priority == null ? 0 : priority.signalStrength();
-            boolean suspicious = priority != null && strength >= 30
-                    && priority.status() == AIAnalyzer.PatternStatus.REPEATED_SIGNAL;
+        // The replay reader already uses a single bounded background writer.
+        // thenApply runs on that completion thread, keeping analysis off Paper's main thread
+        // without creating another executor, thread, model, or per-request worker.
+        replays.loadNearestClip(evidence.uuid(), evidence.time())
+                .thenApply(clip -> clip.map(ai::analyzeReplay))
+                .whenComplete((analysisResult, error) -> sync(() -> {
+                    if (!viewer.isOnline() || !viewer.hasPermission(PERMISSION)) return;
+                    if (error != null) {
+                        plugin.getLogger().log(java.util.logging.Level.WARNING,
+                                "PCS AI replay analysis failed", error);
+                        displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: BŁĄD ODCZYTU",
+                                java.util.List.of("§7Nie udało się odczytać lub przeanalizować klipu.",
+                                        "§8Sprawdź log serwera."));
+                        return;
+                    }
+                    if (analysisResult == null || analysisResult.isEmpty()) {
+                        displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: BRAK KLIPU",
+                                java.util.List.of("§7Nie znaleziono klipu dla tego wykrycia.",
+                                        "§8Replay musi być włączony i mieć zapisany klip."));
+                        return;
+                    }
 
-            java.util.List<String> lore = new java.util.ArrayList<>();
-            lore.add("§7Gracz: §f" + menu.data.profile().name());
-            lore.add("§7Sygnał AI: §f" + strength + "/100");
-            lore.add("§7Zdarzenia: §f" + analysis.eventsAnalyzed());
-            if (priority != null) {
-                priority.reasons().stream().limit(2)
-                        .map(reason -> "§8" + reason)
-                        .forEach(lore::add);
-            }
-            lore.add("§8To wskazówka do kontroli, nie dowód.");
-            if (suspicious) {
-                displayAiResult(menu, "RED_DYE", "§cPCS AI: PODEJRZANE SYGNAŁY", lore);
-            } else if (strength > 0) {
-                displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: SŁABY SYGNAŁ", lore);
-            } else if (analysis.eventsAnalyzed() == 0) {
-                displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: ZA MAŁO DANYCH", lore);
-            } else {
-                displayAiResult(menu, "LIME_DYE", "§aPCS AI: BRAK MOCNYCH SYGNAŁÓW", lore);
-            }
-        }));
+                    AIAnalyzer.Analysis analysis = analysisResult.get();
+                    AIAnalyzer.Finding priority = analysis.findings().stream()
+                            .filter(finding -> finding.patternId().equals("REVIEW_PRIORITY"))
+                            .findFirst().orElse(null);
+                    int strength = priority == null ? 0 : priority.signalStrength();
+                    boolean suspicious = priority != null && strength >= 30
+                            && priority.status() == AIAnalyzer.PatternStatus.REPEATED_SIGNAL;
+
+                    java.util.List<String> lore = new java.util.ArrayList<>();
+                    lore.add("§7Gracz: §f" + menu.data.profile().name());
+                    lore.add("§7Priorytet kontroli: §f" + strength + "/100");
+                    lore.add("§7Zdarzenia: §f" + analysis.eventsAnalyzed());
+                    if (priority != null) {
+                        priority.reasons().stream().limit(2)
+                                .map(reason -> "§8" + reason)
+                                .forEach(lore::add);
+                    }
+                    lore.add("§8Wynik to wskazówka, nie dowód ani procent pewności.");
+                    if (suspicious) {
+                        displayAiResult(menu, "RED_DYE", "§cPCS AI: PODEJRZANE SYGNAŁY", lore);
+                    } else if (strength > 0) {
+                        displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: SŁABY SYGNAŁ", lore);
+                    } else if (analysis.eventsAnalyzed() == 0) {
+                        displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: ZA MAŁO DANYCH", lore);
+                    } else {
+                        displayAiResult(menu, "LIME_DYE", "§aPCS AI: BRAK MOCNYCH SYGNAŁÓW", lore);
+                    }
+                }));
     }
 
     private void displayAiResult(Menu menu, String material, String title, java.util.List<String> lore) {
