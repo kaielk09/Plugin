@@ -162,16 +162,14 @@ public class DatabaseManager implements AutoCloseable {
                             .format(new java.util.Date());
                     target = new File(directory, "playercheatsstats-" + stamp + "-"
                             + java.util.UUID.randomUUID().toString().substring(0, 8) + ".db");
-                    try (Connection backupConnection = DriverManager.getConnection(
-                            "jdbc:sqlite:" + databaseFile.getAbsolutePath());
-                         Statement setup = backupConnection.createStatement()) {
-                        setup.execute("PRAGMA busy_timeout=10000");
-                        // SQLite's VACUUM INTO grammar does not accept a JDBC bind marker here.
-                        // Escape the path as a SQL string literal before executing it.
-                        String escapedPath = target.getAbsolutePath().replace("'", "''");
-                        try (Statement statement = backupConnection.createStatement()) {
-                            statement.execute("VACUUM INTO '" + escapedPath + "'");
-                        }
+                    // This task runs on the single database worker after all queued transactions.
+                    // Reuse the primary connection: opening a second writer can race with WAL readers
+                    // and cause SQLITE_BUSY even though our own queue is serialized.
+                    // transaction() restores auto-commit before the next task, so VACUUM is outside
+                    // a transaction as required by SQLite.
+                    String escapedPath = target.getAbsolutePath().replace("'", "''");
+                    try (Statement statement = connection.createStatement()) {
+                        statement.execute("VACUUM INTO '" + escapedPath + "'");
                     }
                     File[] backups = directory.listFiles((dir, name) ->
                             name.startsWith("playercheatsstats-") && name.endsWith(".db"));
