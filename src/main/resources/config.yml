@@ -6,3 +6,17 @@ gui:
   # Legacy color code used for titles
   accent-color: '&6'
   background-material: BLACK_STAINED_GLASS_PANE
+
+# Dormant replay recorder. Stores compressed movement snapshots, not video files.
+replay:
+  enabled: true
+  # One snapshot every 2 ticks = 10 samples per second.
+  sample-interval-ticks: 2
+  # Amount of movement history kept before a confirmed detection.
+  history-seconds: 20
+  # Extra time recorded after the detection before the clip is finalized.
+  post-roll-seconds: 3
+  max-frames-per-player: 260
+  max-clips-per-player: 20
+  retention-days: 7
+  max-storage-mb: 256
