@@ -72,4 +72,43 @@ class AIAnalyzerTest {
         assertTrue(result.truncated());
         assertTrue(result.eventsAnalyzed() <= AIAnalyzer.MAX_EVENTS);
     }
+    @Test
+    void replayAnalysisFindsRegularSwingTimingAsWeakSignal() {
+        var events = new java.util.ArrayList<AIAnalyzer.Event>();
+        for (int i = 0; i < 30; i++) {
+            events.add(new AIAnalyzer.Event(1_000L + i * 100L, AIAnalyzer.EventType.PLAYER_SWING));
+        }
+        var world = java.util.UUID.randomUUID();
+        var frame = new pl.code321.playercheatsstats.replay.ReplayFrame(
+                1_000L, world, 0, 64, 0, 0, 0, 0, 0, 0, true);
+        var clip = new pl.code321.playercheatsstats.replay.ReplayClip(
+                java.util.UUID.randomUUID(), 1_000L, "AIM_TEST", "", List.of(frame), events);
+        var result = analyzer.analyzeReplay(clip);
+        var finding = result.findings().stream()
+                .filter(item -> item.patternId().equals("AUTOCLICKER_TIMING")).findFirst().orElseThrow();
+        assertEquals(AIAnalyzer.PatternStatus.WEAK_SIGNAL, finding.status());
+    }
+
+    @Test
+    void replayAnalysisFindsCrystalBurstButDoesNotCallItProof() {
+        var events = new java.util.ArrayList<AIAnalyzer.Event>();
+        for (int i = 0; i < 8; i++) {
+            events.add(new AIAnalyzer.Event(2_000L + i * 100L, AIAnalyzer.EventType.CRYSTAL_USE));
+        }
+        var clip = new pl.code321.playercheatsstats.replay.ReplayClip(
+                java.util.UUID.randomUUID(), 2_000L, "CRYSTAL_USE_BURST", "", List.of(), events);
+        var result = analyzer.analyzeReplay(clip);
+        var finding = result.findings().stream()
+                .filter(item -> item.patternId().equals("AUTOCRYSTAL")).findFirst().orElseThrow();
+        assertEquals(AIAnalyzer.PatternStatus.WEAK_SIGNAL, finding.status());
+        assertTrue(finding.reasons().stream().anyMatch(reason -> reason.contains("nie potwierdza")));
+    }
+
+    @Test
+    void replayWithoutEventsDoesNotInventCheatFindings() {
+        var clip = new pl.code321.playercheatsstats.replay.ReplayClip(
+                java.util.UUID.randomUUID(), 2_000L, "SPEED_SUSTAINED", "", List.of(), List.of());
+        var result = analyzer.analyzeReplay(clip);
+        assertEquals(AIAnalyzer.PatternStatus.INSUFFICIENT_DATA, result.findings().getFirst().status());
+    }
 }

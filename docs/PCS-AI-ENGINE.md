@@ -1,32 +1,47 @@
-# PCS AI Engine — first rule set
+# PCS AI Engine
 
-The first implementation is a deterministic Java analyzer. It has no model files,
-GPU dependency, external API, downloaded cheat binaries, or background worker.
+PCS AI is a deterministic Java rule engine. It does not use a GPU, VRAM, external AI API,
+downloaded models, or copied cheat executables. It analyzes bounded observations captured by
+the server and the movement telemetry stored in a selected Replay clip.
 
-## Current pattern
+## Implemented analysis rules
 
-- **AUTOTOTEM** — looks for a totem activation followed by an offhand totem replacement
-  within 1.5 seconds, then checks whether the sequence repeats.
-- A single sequence is only a weak signal.
-- A nearby manual offhand-swap observation excludes that sequence from the automation count.
-- Output is a signal-strength score and an explanation, not a probability or proof.
+- **AutoTotem timing:** a totem activation followed by a fast offhand replacement; known manual
+  offhand swap events are excluded. One occurrence is only a weak signal.
+- **AutoClicker timing:** looks for unusually regular player swing intervals. Regular human
+  input can produce similar timing, so this is only a weak signal.
+- **Inventory macro timing:** looks for unusually regular inventory click intervals. It is not
+  proof of automation.
+- **AutoCrystal / AutoAnchor bursts:** counts server-observed valid interactions in short
+  windows. Fast legitimate gameplay can produce bursts too.
+- **Movement telemetry:** reports sample count, duration and velocity statistics. It does not
+  independently label movement as cheating.
+- **Action context:** summarizes received damage, attacks, swings, inventory actions, hotbar
+  changes, block interactions, placements, breaks, crystal uses and anchor uses around a clip.
 
-## Input and memory bounds
+## Resource bounds
 
-- Maximum 512 input events per analysis.
-- Only observations from the previous 60 seconds are considered.
-- Events are compact timestamp/type pairs.
-- No per-player event history is retained by this class; the caller owns the bounded input.
+- Maximum 512 compact AI events per player in the in-memory timeline.
+- Analysis considers at most 512 events and a 60-second event window.
+- Replay movement samples remain separately bounded by replay configuration.
+- No model loading, GPU use, or external network request is performed by PCS AI.
 
-## Important limitation
+The 100 MB RAM target is a design goal, not a measured guarantee. Actual usage depends on
+player count, the rest of the plugin, JVM overhead and replay configuration; profile it on a
+test server before claiming a hard process-wide memory limit.
 
-This first version is a standalone analysis foundation and is not yet connected to Replay
-or the AI button in the GUI. Current Replay clips contain movement telemetry only, so a
-future event timeline must be recorded before the clip can provide these observations.
+## Replay format
 
-## Expanding the knowledge base
+New clips use format version 2 and include bounded event observations. The reader continues to
+accept version 1 clips, which contain movement samples only.
 
-Add reviewed behavior patterns, not copied cheat executables or unverified code. Each pattern
-must document observable server-side signals, false-positive cases, required event coverage,
-and tests. The existing cheat catalogue remains the index of cheat families; it is not a
-claim that every family has an active detector.
+## Coverage and limitations
+
+The current active AI patterns are a subset of the cheat-family catalogue. The catalogue is
+not the same as an active detector. Bukkit/Paper events do not expose every client packet or
+private client state, so some families require a packet-level integration and others cannot
+be reliably observed by a server plugin.
+
+A finding describes an observed pattern, not a probability that the player is cheating and not
+proof. Do not automatically punish a player from one AI finding; review the clip and independent
+evidence. This implementation does not issue bans.
