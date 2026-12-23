@@ -117,7 +117,8 @@ final class MovementPatternAnalyzer {
             if (event == null || event.timestampMillis() < lower || event.timestampMillis() > upper) continue;
             switch (event.type()) {
                 case PLAYER_TELEPORT, GAME_MODE_CHANGE, FLIGHT_TOGGLE,
-                     GLIDE_TOGGLE, RIPTIDE, VEHICLE_EXIT -> {
+                     GLIDE_TOGGLE, RIPTIDE, VEHICLE_EXIT, PLAYER_VELOCITY,
+                     PLAYER_RESPAWN, DAMAGE_RECEIVED -> {
                     return true;
                 }
                 default -> { }
