@@ -1,0 +1,157 @@
+package pl.code321.playercheatsstats.ai;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Small, deterministic PCS AI rule engine.
+ *
+ * This first version analyzes structured server observations; it does not load a
+ * neural model, contact an external API, or execute downloaded cheat code.
+ * Results describe signal strength, never proof that a player is cheating.
+ */
+public final class AIAnalyzer {
+    public static final int MAX_EVENTS = 512;
+    public static final long ANALYSIS_WINDOW_MS = 60_000L;
+    public static final long TOTEM_REPLACEMENT_WINDOW_MS = 1_500L;
+
+    public enum EventType {
+        TOTEM_POP,
+        OFFHAND_TOTEM_REPLACED,
+        MANUAL_OFFHAND_SWAP,
+        DAMAGE_RECEIVED,
+        INVENTORY_ACTION,
+        HOTBAR_SLOT_CHANGE
+    }
+
+    public enum PatternStatus {
+        INSUFFICIENT_DATA,
+        NO_PATTERN,
+        WEAK_SIGNAL,
+        REPEATED_SIGNAL
+    }
+
+    /** Timestamped, compact observation. Keep details out of this hot-path object. */
+    public record Event(long timestampMillis, EventType type) {
+        public Event {
+            Objects.requireNonNull(type, "type");
+        }
+    }
+
+    public record Finding(
+            String patternId,
+            PatternStatus status,
+            int signalStrength,
+            int matchedSequences,
+            List<String> reasons
+    ) {
+        public Finding {
+            Objects.requireNonNull(patternId, "patternId");
+            Objects.requireNonNull(status, "status");
+            signalStrength = Math.max(0, Math.min(100, signalStrength));
+            reasons = List.copyOf(reasons);
+        }
+    }
+
+    public record Analysis(int eventsAnalyzed, List<Finding> findings, boolean truncated) {
+        public Analysis {
+            findings = List.copyOf(findings);
+        }
+    }
+
+    /**
+     * Analyzes at most 512 observations from the last 60 seconds.
+     * The input may be unsorted; only this small bounded copy is sorted.
+     */
+    public Analysis analyze(List<Event> source, long nowMillis) {
+        if (source == null || source.isEmpty()) {
+            return new Analysis(0, List.of(new Finding(
+                    "AUTOTOTEM", PatternStatus.INSUFFICIENT_DATA, 0, 0,
+                    List.of("Brak obserwacji do analizy."))), false);
+        }
+
+        int start = Math.max(0, source.size() - MAX_EVENTS);
+        boolean truncated = start > 0;
+        List<Event> events = new ArrayList<>(Math.min(source.size(), MAX_EVENTS));
+        for (int i = start; i < source.size(); i++) {
+            Event event = source.get(i);
+            if (event != null && nowMillis - event.timestampMillis() >= 0
+                    && nowMillis - event.timestampMillis() <= ANALYSIS_WINDOW_MS) {
+                events.add(event);
+            }
+        }
+        events.sort(Comparator.comparingLong(Event::timestampMillis));
+
+        if (events.isEmpty()) {
+            return new Analysis(0, List.of(new Finding(
+                    "AUTOTOTEM", PatternStatus.INSUFFICIENT_DATA, 0, 0,
+                    List.of("Brak aktualnych obserwacji z ostatnich 60 sekund."))), truncated);
+        }
+
+        return new Analysis(events.size(), List.of(analyzeAutoTotem(events)), truncated);
+    }
+
+    private Finding analyzeAutoTotem(List<Event> events) {
+        int matched = 0;
+        int manual = 0;
+        int pops = 0;
+
+        for (int i = 0; i < events.size(); i++) {
+            Event pop = events.get(i);
+            if (pop.type() != EventType.TOTEM_POP) continue;
+            pops++;
+
+            int replacementIndex = -1;
+            for (int j = i + 1; j < events.size(); j++) {
+                Event next = events.get(j);
+                long elapsed = next.timestampMillis() - pop.timestampMillis();
+                if (elapsed > TOTEM_REPLACEMENT_WINDOW_MS) break;
+                if (elapsed < 0) continue;
+                if (next.type() == EventType.OFFHAND_TOTEM_REPLACED) {
+                    replacementIndex = j;
+                    break;
+                }
+            }
+            if (replacementIndex < 0) continue;
+
+            long replacementTime = events.get(replacementIndex).timestampMillis();
+            boolean manualSwap = false;
+            for (int j = i + 1; j <= replacementIndex; j++) {
+                Event between = events.get(j);
+                if (between.type() == EventType.MANUAL_OFFHAND_SWAP
+                        && Math.abs(between.timestampMillis() - replacementTime) <= 300L) {
+                    manualSwap = true;
+                    break;
+                }
+            }
+            if (manualSwap) manual++;
+            else matched++;
+        }
+
+        if (pops == 0) {
+            return new Finding("AUTOTOTEM", PatternStatus.INSUFFICIENT_DATA, 0, 0,
+                    List.of("Nie zarejestrowano aktywacji totemu."));
+        }
+        if (matched == 0) {
+            List<String> reasons = new ArrayList<>();
+            reasons.add("Nie znaleziono szybkiej, nieoznaczonej jako ręczna wymiany po aktywacji totemu.");
+            if (manual > 0) reasons.add("Wykryto ręczne zdarzenie zamiany; nie traktuj go jako automatyzacji.");
+            return new Finding("AUTOTOTEM", PatternStatus.NO_PATTERN, 0, 0, reasons);
+        }
+
+        if (matched == 1) {
+            return new Finding("AUTOTOTEM", PatternStatus.WEAK_SIGNAL, 20, matched,
+                    List.of("Jedna szybka wymiana po aktywacji totemu.",
+                            "Pojedynczy przypadek może być normalną reakcją gracza."));
+        }
+
+        int strength = matched >= 4 ? 60 : matched >= 3 ? 45 : 30;
+        List<String> reasons = new ArrayList<>();
+        reasons.add(matched + " szybkich wymian po aktywacji totemu bez oznaczonego ręcznego zdarzenia.");
+        reasons.add("Wzorzec powtarzalny, ale nadal nie stanowi dowodu używania AutoTotem.");
+        if (manual > 0) reasons.add(manual + " sekwencji zawierało ręczne zdarzenie zamiany i zostało pominiętych.");
+        return new Finding("AUTOTOTEM", PatternStatus.REPEATED_SIGNAL, strength, matched, reasons);
+    }
+}
