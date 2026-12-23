@@ -22,6 +22,10 @@ class DatabaseManagerTest {
         DatabaseManager database = new DatabaseManager(databaseFile, 1000, Logger.getLogger("DatabaseManagerTest"));
         try {
             assertEquals("ok", database.integrityCheck().get(5, TimeUnit.SECONDS));
+            String diagnostics = database.diagnostics().get(5, TimeUnit.SECONDS);
+            assertTrue(diagnostics.contains("schema=2"));
+            assertTrue(database.optimize().get(5, TimeUnit.SECONDS) == null);
+            assertTrue(database.checkpoint().get(5, TimeUnit.SECONDS).contains("checkpointed="));
             int version = database.submit(connection -> {
                 try (Statement statement = connection.createStatement();
                      ResultSet result = statement.executeQuery("PRAGMA user_version")) {
@@ -29,7 +33,7 @@ class DatabaseManagerTest {
                     return result.getInt(1);
                 }
             }).get(5, TimeUnit.SECONDS);
-            assertTrue(version >= 1);
+            assertTrue(version >= 2);
         } finally {
             database.close();
         }
@@ -52,6 +56,9 @@ class DatabaseManagerTest {
             assertTrue(backup.isFile());
             assertTrue(backup.length() > 0);
             assertEquals("ok", database.integrityCheck().get(5, TimeUnit.SECONDS));
+            File secondBackup = database.backup(backups, 3).get(10, TimeUnit.SECONDS);
+            assertNotEquals(backup.getName(), secondBackup.getName());
+            assertTrue(secondBackup.isFile());
         } finally {
             database.close();
         }
