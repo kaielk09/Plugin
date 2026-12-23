@@ -20,7 +20,7 @@ public class CombatAnalyzer {
     CombatAnalyzer(DetectionEngine engine, ConfigurationManager config) {
         this.engine = engine;
         this.maxCps = (int) config.threshold("max-clicks-per-second", 20);
-        this.reachTolerance = config.threshold("reach-tolerance", 0.6);
+        this.reachTolerance = Math.min(0.35, config.threshold("reach-tolerance", 0.35));
     }
 
     public void swing(Player player) {
@@ -84,13 +84,22 @@ public class CombatAnalyzer {
         double allowed = range + reachTolerance + Math.min(0.5, player.getPing() / 500.0)
                 + Math.min(0.5, target.getVelocity().length());
         if (distance > allowed) {
+            if (!target.getUniqueId().equals(state.reachTarget)) {
+                state.reachHits.clear();
+                state.reachTarget = target.getUniqueId();
+            }
             state.reachHits.addLast(now);
             PlayerState.trim(state.reachHits, now, 15_000);
             if (state.reachHits.size() >= 2) {
                 engine.flag(player, state, AnomalyType.REACH, String.format(Locale.ROOT,
-                        "Odległość od celu: %.2f bloku; dozwolony zasięg: %.2f bloku; ping: %d ms; 2 trafienia poza zasięgiem w 15 s", distance, allowed, player.getPing()));
+                        "Odległość od celu: %.2f bloku; dozwolony zasięg: %.2f bloku; ping: %d ms; 2 trafienia w tego samego celu poza zasięgiem w 15 s",
+                        distance, allowed, player.getPing()));
                 state.reachHits.clear();
+                state.reachTarget = null;
             }
+        } else if (target.getUniqueId().equals(state.reachTarget)) {
+            state.reachHits.clear();
+            state.reachTarget = null;
         }
 
         Vector toCenter = box.getCenter().subtract(eye);
