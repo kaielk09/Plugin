@@ -125,7 +125,7 @@ public class PlayerManager {
             try (PreparedStatement statement = DatabaseManager.prepare(c,
                     "SELECT name,first_join,last_join,playtime,sessions FROM players WHERE uuid=?", uuid.toString());
                  ResultSet result = statement.executeQuery()) {
-                if (!result.next()) return Optional.empty();
+                if (!result.next()) return Optional.<ProfileData>empty();
                 profile = new ProfileData.Profile(uuid, result.getString(1), result.getLong(2), result.getLong(3),
                         result.getLong(4), result.getInt(5));
             }
