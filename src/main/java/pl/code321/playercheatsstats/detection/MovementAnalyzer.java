@@ -61,13 +61,13 @@ public class MovementAnalyzer {
             else state.hoverTicks = Math.max(0, state.hoverTicks - 1);
             if (dy > 0) state.airRise += dy;
             if (state.hoverTicks > 30) {
-                engine.flag(player, state, AnomalyType.HOVER, "airborne without vertical change for " + state.hoverTicks + " moves");
+                engine.flag(player, state, AnomalyType.HOVER, "Brak podparcia i niemal stała wysokość przez " + state.hoverTicks + " pomiarów ruchu");
                 state.hoverTicks = 0;
             }
             double allowedRise = 1.6 + amplifier(player, "jump_boost") * 0.9;
             if (state.airRise > allowedRise + 0.5) {
                 engine.flag(player, state, AnomalyType.IMPOSSIBLE_ASCENT, String.format(Locale.ROOT,
-                        "rise=%.2f allowed=%.2f", state.airRise, allowedRise));
+                        "Wzniesienie bez podparcia: %.2f bloku; oczekiwany limit: %.2f bloku", state.airRise, allowedRise));
                 state.airRise = 0;
             }
         }
@@ -81,9 +81,9 @@ public class MovementAnalyzer {
             double speed = state.windowDistance / (elapsed / 1000.0);
             double limit = limit(player);
             state.fastWindows = speed > limit ? state.fastWindows + 1 : 0;
-            if (state.fastWindows >= 3) {
+            if (state.fastWindows >= 2) {
                 engine.flag(player, state, AnomalyType.SPEED_SUSTAINED, String.format(Locale.ROOT,
-                        "speed=%.1f b/s limit=%.1f, 3 consecutive seconds", speed, limit));
+                        "Prędkość %.1f bloku/s przekracza limit %.1f bloku/s przez 2 kolejne pomiary", speed, limit));
                 state.fastWindows = 0;
             }
         }
