@@ -38,6 +38,14 @@ public class DatabaseManager implements AutoCloseable {
             "CREATE TABLE ip_hashes(uuid TEXT NOT NULL, hash TEXT NOT NULL, first_seen INTEGER NOT NULL, "
                     + "last_seen INTEGER NOT NULL, PRIMARY KEY(uuid, hash))",
             "CREATE INDEX idx_ip ON ip_hashes(hash)"
+    }, {
+            "CREATE INDEX IF NOT EXISTS idx_evidence_category_time ON evidence(category, time DESC)",
+            "CREATE INDEX IF NOT EXISTS idx_evidence_type_time ON evidence(type, time DESC)",
+            "CREATE INDEX IF NOT EXISTS idx_sessions_ended ON sessions(ended DESC)",
+            "CREATE INDEX IF NOT EXISTS idx_history_uuid_time ON score_history(uuid, time DESC)",
+            "CREATE INDEX IF NOT EXISTS idx_observations_metric_time ON observations(uuid, metric, time DESC)",
+            "CREATE INDEX IF NOT EXISTS idx_ip_last_seen ON ip_hashes(last_seen DESC)",
+            "CREATE INDEX IF NOT EXISTS idx_category_stats_category ON category_stats(category)"
     }};
 
     private final Logger logger;
@@ -62,6 +70,9 @@ public class DatabaseManager implements AutoCloseable {
             statement.execute("PRAGMA journal_mode=WAL");
             statement.execute("PRAGMA synchronous=NORMAL");
             statement.execute("PRAGMA busy_timeout=5000");
+            statement.execute("PRAGMA wal_autocheckpoint=1000");
+            statement.execute("PRAGMA temp_store=MEMORY");
+            statement.execute("PRAGMA cache_size=-8192");
         }
         migrate();
         executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
@@ -72,6 +83,10 @@ public class DatabaseManager implements AutoCloseable {
         int version;
         try (Statement s = connection.createStatement(); ResultSet r = s.executeQuery("PRAGMA user_version")) {
             version = r.next() ? r.getInt(1) : 0;
+        }
+        if (version > MIGRATIONS.length) {
+            throw new SQLException("Database schema version " + version
+                    + " is newer than this plugin supports (" + MIGRATIONS.length + ").");
         }
         for (int i = version; i < MIGRATIONS.length; i++) {
             final int next = i + 1;
@@ -143,14 +158,18 @@ public class DatabaseManager implements AutoCloseable {
                     if (!directory.exists() && !directory.mkdirs()) {
                         throw new SQLException("Could not create backup directory: " + directory);
                     }
-                    String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss")
+                    String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss-SSS")
                             .format(new java.util.Date());
-                    target = new File(directory, "playercheatsstats-" + stamp + ".db");
+                    target = new File(directory, "playercheatsstats-" + stamp + "-"
+                            + java.util.UUID.randomUUID().toString().substring(0, 8) + ".db");
                     try (Connection backupConnection = DriverManager.getConnection(
                             "jdbc:sqlite:" + databaseFile.getAbsolutePath());
-                         PreparedStatement statement = backupConnection.prepareStatement("VACUUM INTO ?")) {
-                        statement.setString(1, target.getAbsolutePath());
-                        statement.execute();
+                         Statement setup = backupConnection.createStatement()) {
+                        setup.execute("PRAGMA busy_timeout=10000");
+                        try (PreparedStatement statement = backupConnection.prepareStatement("VACUUM INTO ?")) {
+                            statement.setString(1, target.getAbsolutePath());
+                            statement.execute();
+                        }
                     }
                     File[] backups = directory.listFiles((dir, name) ->
                             name.startsWith("playercheatsstats-") && name.endsWith(".db"));
@@ -192,6 +211,78 @@ public class DatabaseManager implements AutoCloseable {
             future.completeExceptionally(error);
         }
         return future;
+    }
+
+
+    /** Checkpoints the WAL after queued writes have drained. */
+    public CompletableFuture<String> checkpoint() {
+        CompletableFuture<String> future = new CompletableFuture<>();
+        enqueueMaintenance("WAL checkpoint", future, () -> {
+            try (Statement statement = connection.createStatement();
+                 ResultSet result = statement.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)")) {
+                if (!result.next()) return "no-result";
+                return "busy=" + result.getInt(1) + ", log=" + result.getInt(2)
+                        + ", checkpointed=" + result.getInt(3);
+            }
+        });
+        return future;
+    }
+
+    /** Lets SQLite refresh planner statistics and perform safe opportunistic maintenance. */
+    public CompletableFuture<Void> optimize() {
+        CompletableFuture<Void> future = new CompletableFuture<>();
+        enqueueMaintenance("SQLite optimize", future, () -> {
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA optimize");
+            }
+            return null;
+        });
+        return future;
+    }
+
+    /** Small diagnostic snapshot intended for server console logs. */
+    public CompletableFuture<String> diagnostics() {
+        CompletableFuture<String> future = new CompletableFuture<>();
+        enqueueMaintenance("Database diagnostics", future, () -> {
+            int pages = pragmaInt("page_count");
+            int free = pragmaInt("freelist_count");
+            int version = pragmaInt("user_version");
+            String journal;
+            try (Statement statement = connection.createStatement();
+                 ResultSet result = statement.executeQuery("PRAGMA journal_mode")) {
+                journal = result.next() ? result.getString(1) : "unknown";
+            }
+            return "schema=" + version + ", journal=" + journal + ", pages=" + pages
+                    + ", freePages=" + free + ", queuedTasks=" + executor.getQueue().size();
+        });
+        return future;
+    }
+
+    private int pragmaInt(String pragma) throws SQLException {
+        try (Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("PRAGMA " + pragma)) {
+            return result.next() ? result.getInt(1) : -1;
+        }
+    }
+
+    @FunctionalInterface
+    private interface MaintenanceTask<T> {
+        T run() throws SQLException;
+    }
+
+    private <T> void enqueueMaintenance(String label, CompletableFuture<T> future, MaintenanceTask<T> task) {
+        try {
+            executor.execute(() -> {
+                try {
+                    future.complete(task.run());
+                } catch (Throwable error) {
+                    logger.log(Level.WARNING, label + " failed", error);
+                    future.completeExceptionally(error);
+                }
+            });
+        } catch (RejectedExecutionException error) {
+            future.completeExceptionally(error);
+        }
     }
 
     @Override
