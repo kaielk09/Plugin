@@ -131,7 +131,7 @@ class PageRenderer {
     private List<String> scoreLore(int score, int confidence, long observations) {
         Level level = level(score);
         List<String> lore = new ArrayList<>();
-        lore.add(Format.bar(observations > 0 || score > 0 ? score : -1, level.color()));
+        lore.add(Format.bar(observations > 0 || score > 0 ? score : -1, Format.suspicionColor(score)));
         lore.add(level.color() + config.text("level." + level));
         lore.add(t("confidence", confidence));
         if (confidence < 40) lore.add(t("low-confidence"));
@@ -148,15 +148,15 @@ class PageRenderer {
         String color = Format.suspicionColor(score.score());
         if (!lore.isEmpty()) lore.set(0, Format.bar(score.score(), color));
         String label = score.score() >= 50 ? t("suspected-status") : t("no-strong-signal");
-        set(menu, slot, level.pane(), color + "&l" + t("css") + " " + score.score() + "%", lore);
         lore.add(label);
         lore.add(t("cheat-suspicion-note"));
+        set(menu, slot, level.pane(), color + "&l" + t("css") + " " + score.score() + "%", lore);
     }
 
     private void categoryCard(Menu menu, int slot, Category category) {
         CategoryScore score = menu.data.score().categories().get(category);
         List<String> lore = scoreLore(score.score(), score.confidence(), score.observations());
-        lore.add(Format.bar(score.score(), level(score.score()).color()));
+        lore.add(Format.bar(score.score(), Format.suspicionColor(score.score())));
         lore.add(t("evidence-count", score.evidenceCount()));
         lore.add(t("open"));
         Tab tab = Tab.of(category);
