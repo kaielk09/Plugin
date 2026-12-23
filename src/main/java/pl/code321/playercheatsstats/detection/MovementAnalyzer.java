@@ -175,7 +175,9 @@ public class MovementAnalyzer {
                             break;
                         }
                     }
-                    if (name.equals("COBWEB") && y >= feet && y <= head\n                            && x + 1 > box.getMinX() && x < box.getMaxX()\n                            && z + 1 > box.getMinZ() && z < box.getMaxZ()) cobweb = true;
+                    if (name.equals("COBWEB") && y >= feet && y <= head
+                            && x + 1 > box.getMinX() && x < box.getMaxX()
+                            && z + 1 > box.getMinZ() && z < box.getMaxZ()) cobweb = true;
                     if (y <= feet && !block.isPassable() && block.getBoundingBox().getMaxY() >= box.getMinY() - 0.6) {
                         supported = true;
                     }
