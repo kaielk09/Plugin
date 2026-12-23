@@ -127,7 +127,7 @@ public class MovementAnalyzer {
         double weavingFactor = amplifier(player, "weaving") > 0 ? 2.0 : 1.0;
         double allowed = maxCobwebSpeed * attributeFactor * weavingFactor;
 
-        if (speed > allowed + 2.0) {
+        if (speed > allowed + 1.5) {
             engine.flag(player, state, AnomalyType.COBWEB_SPEED, String.format(Locale.ROOT,
                     "[EXTREME_COBWEB] Prędkość %.2f bloku/s wewnątrz pajęczyny; konserwatywny limit: %.2f bloku/s; "
                             + "efekt Weaving: %s", speed, allowed, weavingFactor > 1 ? "tak" : "nie"));
@@ -175,7 +175,7 @@ public class MovementAnalyzer {
                             break;
                         }
                     }
-                    if (name.equals("COBWEB") && y >= feet && y <= head) cobweb = true;
+                    if (name.equals("COBWEB") && y >= feet && y <= head\n                            && x + 1 > box.getMinX() && x < box.getMaxX()\n                            && z + 1 > box.getMinZ() && z < box.getMaxZ()) cobweb = true;
                     if (y <= feet && !block.isPassable() && block.getBoundingBox().getMaxY() >= box.getMinY() - 0.6) {
                         supported = true;
                     }
