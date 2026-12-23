@@ -31,6 +31,16 @@ class SuspicionScoreManagerTest {
     }
 
     @Test
+    void oneConfirmedExtremeReachHitImmediatelyCreatesCriticalScore() {
+        var evidence = new Evidence(2, UUID.randomUUID(), 1_000_000L,
+                AnomalyType.REACH, 0.65, 0.65,
+                "[EXTREME_REACH] one server-measured hit far beyond allowed reach", 0);
+        var score = manager.calculate(List.of(evidence), Map.of(Category.COMBAT, 1L), 1_000_000L);
+        assertEquals(99, score.score());
+        assertEquals(99, score.categories().get(Category.COMBAT).score());
+    }
+
+    @Test
     void oldEvidenceDecays() {
         var evidence = new Evidence(1, UUID.randomUUID(), 1_000_000L,
                 AnomalyType.HOVER, 0.75, 0.8, "test", 0);
