@@ -48,10 +48,10 @@ public class MovementAnalyzer {
         }
         if (now < state.graceUntil) return;
 
-        boolean[] surroundings = surroundings(player);
-        boolean supported = surroundings[0];
-        boolean specialPhysics = surroundings[1];
-        boolean inCobweb = surroundings[2];
+        int surroundings = surroundings(player);
+        boolean supported = (surroundings & 1) != 0;
+        boolean specialPhysics = (surroundings & 2) != 0;
+        boolean inCobweb = (surroundings & 4) != 0;
 
         if (inCobweb) {
             state.hoverTicks = 0;
@@ -154,8 +154,8 @@ public class MovementAnalyzer {
                 || amplifier(player, "dolphins_grace") > 0;
     }
 
-    /** [0] supported, [1] special physics nearby, [2] player bounding box intersects a cobweb cell. */
-    private static boolean[] surroundings(Player player) {
+    /** Bit 0: supported; bit 1: special physics nearby; bit 2: intersects cobweb. */
+    private static int surroundings(Player player) {
         BoundingBox box = player.getBoundingBox();
         var world = player.getWorld();
         boolean supported = false;
@@ -166,7 +166,7 @@ public class MovementAnalyzer {
         for (int x = (int) Math.floor(box.getMinX() - 0.3); x <= (int) Math.floor(box.getMaxX() + 0.3); x++) {
             for (int z = (int) Math.floor(box.getMinZ() - 0.3); z <= (int) Math.floor(box.getMaxZ() + 0.3); z++) {
                 for (int y = feet - 2; y <= feet + 1; y++) {
-                    if (!world.isChunkLoaded(x >> 4, z >> 4)) return new boolean[]{true, true, false};
+                    if (!world.isChunkLoaded(x >> 4, z >> 4)) return 3;
                     var block = world.getBlockAt(x, y, z);
                     String name = block.getType().name();
                     for (String token : SPECIAL_BLOCKS) {
@@ -185,7 +185,7 @@ public class MovementAnalyzer {
             }
         }
         boolean onEntity = !supported && !player.getNearbyEntities(0.5, 1, 0.5).isEmpty();
-        return new boolean[]{supported || onEntity, special, cobweb};
+        return (supported || onEntity ? 1 : 0) | (special ? 2 : 0) | (cobweb ? 4 : 0);
     }
 
     private double limit(Player player) {
