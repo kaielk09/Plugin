@@ -109,10 +109,18 @@ class PageRenderer {
     private ItemStack head(Menu menu) {
         var profile = menu.data.profile();
         boolean online = Bukkit.getPlayer(profile.uuid()) != null;
-        ItemStack head = item("PLAYER_HEAD", accent() + "&l" + profile.name(), List.of(
+        int suspicion = menu.data.score().score();
+        String suspicionColor = Format.suspicionColor(suspicion);
+        ItemStack head = item("PLAYER_HEAD", suspicionColor + "&l" + profile.name(), List.of(
                 "&8" + profile.uuid(),
                 t("status", t(online ? "online" : "offline")),
-                t("playtime", Format.duration(profile.playtime()))));
+                t("playtime", Format.duration(profile.playtime())),
+                t("cheat-suspicion", suspicion),
+                Format.bar(suspicion, suspicionColor),
+                suspicion >= 50 ? t("suspected-status") : t("no-strong-signal"),
+                t("evidence-count", menu.data.evidence().size()),
+                t("confidence", menu.data.score().confidence()),
+                t("not-proof")));
         if (head.getItemMeta() instanceof SkullMeta meta) {
             meta.setOwningPlayer(Bukkit.getOfflinePlayer(profile.uuid()));
             head.setItemMeta(meta);
@@ -137,10 +145,12 @@ class PageRenderer {
         List<String> lore = scoreLore(score.score(), score.confidence(), score.observations());
         lore.add(t("updated", Format.date(score.calculatedAt())));
         lore.add(t("not-proof"));
-        String label = score.score() > 80 ? "&c&lHIGH RISK • " : "";
-        if (!lore.isEmpty()) lore.set(0, Format.bar(score.score(), score.score() > 80 ? "&c" : level.color()));
-        set(menu, slot, level.pane(), (score.score() > 80 ? "&c&l" : level.color() + "&l")
-                + label + t("css") + " " + score.score() + "%", lore);
+        String color = Format.suspicionColor(score.score());
+        if (!lore.isEmpty()) lore.set(0, Format.bar(score.score(), color));
+        String label = score.score() >= 50 ? t("suspected-status") : t("no-strong-signal");
+        set(menu, slot, level.pane(), color + "&l" + t("css") + " " + score.score() + "%", lore);
+        lore.add(label);
+        lore.add(t("cheat-suspicion-note"));
     }
 
     private void categoryCard(Menu menu, int slot, Category category) {
