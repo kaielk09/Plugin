@@ -4,3 +4,7 @@ flush-seconds: 30
 snapshot-minutes: 5
 # Newest evidence records loaded into a profile
 max-evidence-loaded: 500
+
+# Consistent SQLite snapshots (VACUUM INTO), stored in plugins/PlayerCHEATSstats/backups
+backup-minutes: 60
+backups-to-keep: 12
