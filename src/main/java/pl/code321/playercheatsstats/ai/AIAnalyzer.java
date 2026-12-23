@@ -194,36 +194,60 @@ public final class AIAnalyzer {
                     List.of("Za mało zdarzeń do oceny regularności (potrzeba co najmniej "
                             + (minimumIntervals + 1) + ")."));
         }
+
+        // Primitive bounded arrays avoid boxing every interval and keep allocation predictable.
+        long[] intervals = new long[Math.min(MAX_EVENTS, times.size() - 1)];
+        int count = 0;
         double mean = 0.0;
-        List<Long> intervals = new ArrayList<>(times.size() - 1);
-        for (int i = 1; i < times.size(); i++) {
+        for (int i = 1; i < times.size() && count < intervals.length; i++) {
             long interval = times.get(i) - times.get(i - 1);
-            if (interval > 0 && interval <= 1000) {
-                intervals.add(interval);
+            if (interval >= 25L && interval <= 1_000L) {
+                intervals[count++] = interval;
                 mean += interval;
             }
         }
-        if (intervals.size() <= minimumIntervals) {
-            return new Finding(id, PatternStatus.INSUFFICIENT_DATA, 0, intervals.size(),
-                    List.of("Brak wystarczającej liczby prawidłowych odstępów."));
+        if (count <= minimumIntervals) {
+            return new Finding(id, PatternStatus.INSUFFICIENT_DATA, 0, count,
+                    List.of("Za mało prawidłowych odstępów czasowych do oceny rytmu."));
         }
-        mean /= intervals.size();
+
+        mean /= count;
         double variance = 0.0;
-        for (long interval : intervals) {
-            double delta = interval - mean;
+        for (int i = 0; i < count; i++) {
+            double delta = intervals[i] - mean;
             variance += delta * delta;
         }
-        double coefficient = mean <= 0 ? 1.0 : Math.sqrt(variance / intervals.size()) / mean;
-        if (coefficient > maxVariation) {
-            return new Finding(id, PatternStatus.NO_PATTERN, 0, intervals.size(),
+        double coefficient = mean <= 0.0 ? 1.0 : Math.sqrt(variance / count) / mean;
+
+        long[] sorted = java.util.Arrays.copyOf(intervals, count);
+        java.util.Arrays.sort(sorted);
+        double median = median(sorted);
+        long[] deviations = new long[count];
+        for (int i = 0; i < count; i++) deviations[i] = Math.round(Math.abs(intervals[i] - median));
+        java.util.Arrays.sort(deviations);
+        double medianAbsoluteDeviation = median(deviations);
+        double robustVariation = median <= 0.0 ? 1.0 : medianAbsoluteDeviation / median;
+
+        // Both classic dispersion and robust median deviation must be unusually low.
+        // This reduces false positives from a short regular streak or isolated timing spikes.
+        if (coefficient > maxVariation || robustVariation > maxVariation) {
+            return new Finding(id, PatternStatus.NO_PATTERN, 0, count,
                     List.of(String.format(java.util.Locale.ROOT,
-                            "Odstępy nie są skrajnie regularne (średnia %.1f ms, zmienność %.3f).",
-                            mean, coefficient)));
+                            "Brak stabilnego rytmu (średnia %.1f ms, CV %.3f, mediana %.1f ms, MAD %.1f ms).",
+                            mean, coefficient, median, medianAbsoluteDeviation)));
         }
-        return new Finding(id, PatternStatus.WEAK_SIGNAL, 20, intervals.size(),
+        return new Finding(id, PatternStatus.WEAK_SIGNAL, 20, count,
                 List.of(String.format(java.util.Locale.ROOT,
-                        "Zarejestrowano bardzo regularne odstępy (średnia %.1f ms, zmienność %.3f).",
-                        mean, coefficient), warning));
+                                "Wykryto stabilny rytm w %d odstępach (średnia %.1f ms, CV %.3f, mediana %.1f ms, MAD %.1f ms).",
+                                count, mean, coefficient, median, medianAbsoluteDeviation),
+                        warning,
+                        "Analiza czasu zdarzeń nie widzi fizycznych kliknięć ani intencji gracza; wynik wymaga korelacji z innymi danymi."));
+    }
+
+    private double median(long[] sortedValues) {
+        int middle = sortedValues.length / 2;
+        if ((sortedValues.length & 1) == 1) return sortedValues[middle];
+        return (sortedValues[middle - 1] + sortedValues[middle]) / 2.0;
     }
 
     private Finding analyzeBurst(List<Event> source, EventType type, String id, int threshold) {
