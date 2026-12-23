@@ -29,7 +29,7 @@ public class AimAnalyzer {
         if (state.yawSteps.size() == 40) {
             int identical = Stats.identicalSteps(state.yawSteps);
             if (identical >= 14) {
-                engine.flag(player, state, AnomalyType.AIM_CONSTANT_STEP, identical + " of 40 rotation steps identical");
+                engine.flag(player, state, AnomalyType.AIM_CONSTANT_STEP, "Powtarzalne ruchy kamery: " + identical + " z 40 kroków miało niemal identyczną wartość");
                 state.yawSteps.clear();
             }
         }
@@ -42,7 +42,7 @@ public class AimAnalyzer {
             state.snaps.addLast(now);
             PlayerState.trim(state.snaps, now, 60_000);
             if (state.snaps.size() >= 5) {
-                engine.flag(player, state, AnomalyType.AIM_SNAP, "5 attacks right after >60 deg turns within 60s");
+                engine.flag(player, state, AnomalyType.AIM_SNAP, "5 ataków nastąpiło bezpośrednio po gwałtownym obrocie kamery (>60°) w ciągu 60 sekund");
                 state.snaps.clear();
             }
         }
@@ -53,7 +53,7 @@ public class AimAnalyzer {
             state.lockedHits = error < 1.5 ? state.lockedHits + 1 : 0;
             if (state.lockedHits >= 15) {
                 engine.flag(player, state, AnomalyType.AIM_LOCK,
-                        String.format(Locale.ROOT, "15 hits on moving targets, error below %.1f deg", 1.5));
+                        String.format(Locale.ROOT, "15 trafień w poruszające się cele przy błędzie celowania poniżej %.1f°", 1.5));
                 state.lockedHits = 0;
             }
         }
