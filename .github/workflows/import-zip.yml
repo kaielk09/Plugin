@@ -1,12 +1,12 @@
-name: Import project ZIP
+name: Import PlayerCHEATSstats ZIP
 
 on:
   workflow_dispatch:
     inputs:
       zip_path:
-        description: "Nazwa ZIP-a w katalogu głównym repozytorium"
+        description: "Dokładna ścieżka do jednego ZIP-a w repozytorium"
         required: true
-        default: "PlayerCHEATSstats.zip"
+        default: "CustomMinecraftUtilityPlugin-1798026949381.zip"
 
 permissions:
   contents: write
@@ -18,55 +18,81 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract ZIP safely
+      - name: Extract selected ZIP safely
         env:
           ZIP_PATH: ${{ inputs.zip_path }}
         run: |
           python3 - <<'PY'
-          import os, pathlib, shutil, zipfile
+          import os
+          import pathlib
+          import shutil
+          import stat
+          import zipfile
 
           root = pathlib.Path.cwd().resolve()
-          archive = pathlib.Path(os.environ["ZIP_PATH"])
-          if archive.is_absolute():
-              raise SystemExit("Podaj ścieżkę względną, np. PlayerCHEATSstats.zip")
-          archive = (root / archive).resolve()
-          if root not in archive.parents or not archive.is_file():
-              raise SystemExit(f"Nie znaleziono ZIP-a: {os.environ['ZIP_PATH']}")
-          if archive.suffix.lower() != ".zip":
-              raise SystemExit("Wskazany plik nie ma rozszerzenia .zip")
+          raw = os.environ["ZIP_PATH"].strip()
+          archive_path = pathlib.PurePosixPath(raw)
 
-          count = 0
+          if not raw or archive_path.is_absolute() or ".." in archive_path.parts:
+              raise SystemExit("Podaj poprawną ścieżkę względną do jednego pliku ZIP.")
+          archive = (root / pathlib.Path(*archive_path.parts)).resolve()
+          if root not in archive.parents or not archive.is_file():
+              raise SystemExit(f"Nie znaleziono wskazanego ZIP-a: {raw}")
+          if archive.suffix.lower() != ".zip":
+              raise SystemExit("Wskazany plik nie jest archiwum .zip")
+
+          written = 0
+          seen = set()
           with zipfile.ZipFile(archive) as zf:
+              bad = zf.testzip()
+              if bad:
+                  raise SystemExit(f"Uszkodzony plik w ZIP: {bad}")
+
               for item in zf.infolist():
                   name = item.filename.replace("\\", "/")
-                  if not name or name.startswith("/") or name.startswith("../"):
-                      raise SystemExit(f"Niebezpieczna ścieżka w ZIP: {name}")
                   parts = pathlib.PurePosixPath(name).parts
+
+                  if not name or name.startswith("/") or not parts:
+                      raise SystemExit(f"Niebezpieczna ścieżka: {name}")
                   if any(p in ("", ".", "..", ".git") for p in parts):
-                      raise SystemExit(f"Niebezpieczna ścieżka w ZIP: {name}")
+                      raise SystemExit(f"Niebezpieczna ścieżka: {name}")
                   if "__MACOSX" in parts or name.endswith("/"):
                       continue
-                  target = (root / pathlib.Path(*parts)).resolve()
+
+                  mode = item.external_attr >> 16
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Dowiązania symboliczne są niedozwolone: {name}")
+
+                  # ZIP jest importowany do katalogu repo bez dodatkowego katalogu-opakowania.
+                  # Zachowujemy strukturę src/, gradle/, itp. z archiwum.
+                  relative = pathlib.Path(*parts)
+                  target = (root / relative).resolve()
                   if root not in target.parents:
                       raise SystemExit(f"Plik wychodzi poza repozytorium: {name}")
+
+                  key = target.as_posix().casefold()
+                  if key in seen:
+                      raise SystemExit(f"Powtórzona ścieżka w ZIP: {name}")
+                  seen.add(key)
+
                   target.parent.mkdir(parents=True, exist_ok=True)
                   with zf.open(item) as src, open(target, "wb") as dst:
                       shutil.copyfileobj(src, dst)
-                  count += 1
+                  written += 1
 
-          if count == 0:
-              raise SystemExit("ZIP nie zawiera plików do importu.")
-          print(f"Rozpakowano {count} plików.")
+          if written == 0:
+              raise SystemExit("Wybrany ZIP nie zawiera plików do importu.")
+          print(f"Zaimportowano {written} plików z: {raw}")
           PY
 
-      - name: Commit imported files
+      - name: Commit extracted project files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then
-            echo "Brak zmian do zapisania."
+            echo "Brak nowych zmian do zapisania."
           else
-            git commit -m "Import project files from ZIP"
+            git commit -m "Import PlayerCHEATSstats project source"
             git push
           fi
