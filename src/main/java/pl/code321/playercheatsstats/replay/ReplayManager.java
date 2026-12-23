@@ -187,6 +187,7 @@ public final class ReplayManager {
 
     private static void writeString(DataOutputStream out, String value) throws IOException {
         byte[] bytes = safe(value, 512).getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > 512) bytes = java.util.Arrays.copyOf(bytes, 512);
         out.writeShort(bytes.length);
         out.write(bytes);
     }
