@@ -138,7 +138,7 @@ class PageRenderer {
         lore.add(t("updated", Format.date(score.calculatedAt())));
         lore.add(t("not-proof"));
         String label = score.score() > 80 ? "&c&lCHEATER • " : "";
-        if (score.score() > 80) lore.add(0, Format.bar(score.score(), "&c"));
+        if (!lore.isEmpty()) lore.set(0, Format.bar(score.score(), score.score() > 80 ? "&c" : level.color()));
         set(menu, slot, level.pane(), (score.score() > 80 ? "&c&l" : level.color() + "&l")
                 + label + t("css") + " " + score.score() + "%", lore);
     }
