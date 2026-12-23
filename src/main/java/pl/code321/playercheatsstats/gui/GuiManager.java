@@ -133,31 +133,72 @@ public class GuiManager implements Listener {
         if (viewers.isEmpty()) return;
         Player viewer = viewers.getFirst();
         if (!viewer.isOnline() || !viewer.hasPermission(PERMISSION)) return;
-        viewer.sendMessage("§6[PCS AI] §fAnalizuję klip powiązany z wykryciem " + evidence.type() + "...");
+
+        displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: ANALIZUJĘ KLIP...",
+                java.util.List.of("§7Odczytuję zapisane dane...", "§8Wynik pojawi się tutaj przez 10 sekund."));
         replays.loadNearestClip(evidence.uuid(), evidence.time()).whenComplete((clip, error) -> sync(() -> {
             if (!viewer.isOnline() || !viewer.hasPermission(PERMISSION)) return;
             if (error != null) {
                 plugin.getLogger().log(java.util.logging.Level.WARNING, "PCS AI replay analysis failed", error);
-                viewer.sendMessage("§c[PCS AI] Nie udało się odczytać klipu.");
+                displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: BŁĄD ODCZYTU",
+                        java.util.List.of("§7Nie udało się odczytać klipu.", "§8Sprawdź log serwera."));
                 return;
             }
             if (clip == null || clip.isEmpty()) {
-                viewer.sendMessage("§e[PCS AI] Nie znaleziono klipu powiązanego z tym wykryciem.");
-                viewer.sendMessage("§7Replay musi być włączony i mieć zapisany klip dla tego wykrycia.");
+                displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: BRAK KLIPU",
+                        java.util.List.of("§7Nie znaleziono klipu dla tego wykrycia.",
+                                "§8Replay musi być włączony i mieć zapisany klip."));
                 return;
             }
-            var replay = clip.get();
-            AIAnalyzer.Analysis analysis = ai.analyzeReplay(replay);
-            viewer.sendMessage("§6[PCS AI] §fKlip: §e" + replay.detectionType()
-                    + " §7| próbki ruchu: " + replay.frames().size()
-                    + " | zdarzenia: " + analysis.eventsAnalyzed());
-            for (AIAnalyzer.Finding finding : analysis.findings()) {
-                viewer.sendMessage("§b" + finding.patternId() + " §7— " + finding.status()
-                        + " §f(" + finding.signalStrength() + "/100)");
-                for (String reason : finding.reasons()) viewer.sendMessage("§8• " + reason);
+
+            AIAnalyzer.Analysis analysis = ai.analyzeReplay(clip.get());
+            AIAnalyzer.Finding priority = analysis.findings().stream()
+                    .filter(finding -> finding.patternId().equals("REVIEW_PRIORITY"))
+                    .findFirst().orElse(null);
+            int strength = priority == null ? 0 : priority.signalStrength();
+            boolean suspicious = priority != null && strength >= 30
+                    && priority.status() == AIAnalyzer.PatternStatus.REPEATED_SIGNAL;
+
+            java.util.List<String> lore = new java.util.ArrayList<>();
+            lore.add("§7Gracz: §f" + menu.data.profile().name());
+            lore.add("§7Sygnał AI: §f" + strength + "/100");
+            lore.add("§7Zdarzenia: §f" + analysis.eventsAnalyzed());
+            if (priority != null) {
+                priority.reasons().stream().limit(2)
+                        .map(reason -> "§8" + reason)
+                        .forEach(lore::add);
             }
-            viewer.sendMessage("§cPCS AI ocenia sygnały, nie wydaje automatycznych banów i nie dowodzi używania cheata.");
+            lore.add("§8To wskazówka do kontroli, nie dowód.");
+            if (suspicious) {
+                displayAiResult(menu, "RED_DYE", "§cPCS AI: PODEJRZANE SYGNAŁY", lore);
+            } else if (analysis.findings().stream().anyMatch(f ->
+                    f.status() == AIAnalyzer.PatternStatus.INSUFFICIENT_DATA)) {
+                displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: ZA MAŁO DANYCH", lore);
+            } else {
+                displayAiResult(menu, "LIME_DYE", "§aPCS AI: BRAK MOCNYCH SYGNAŁÓW", lore);
+            }
         }));
+    }
+
+    private void displayAiResult(Menu menu, String material, String title, java.util.List<String> lore) {
+        long token = ++menu.aiResultToken;
+        menu.aiResultMaterial = material;
+        menu.aiResultTitle = title;
+        menu.aiResultLore = java.util.List.copyOf(lore);
+        if (menu.view.tab() == Tab.DETAIL
+                && menu.inventory.getViewers().stream().anyMatch(viewer -> viewer.isOnline())) {
+            renderer.render(menu);
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (menu.aiResultToken != token) return;
+            menu.aiResultMaterial = null;
+            menu.aiResultTitle = null;
+            menu.aiResultLore = java.util.List.of();
+            if (menu.view.tab() == Tab.DETAIL
+                    && menu.inventory.getViewers().stream().anyMatch(viewer -> viewer.isOnline())) {
+                renderer.render(menu);
+            }
+        }, 200L);
     }
 
     void report(Menu menu) {
