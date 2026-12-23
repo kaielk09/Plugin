@@ -30,20 +30,33 @@ public class EvidenceManager {
     /** Returns false when the same kind of event was already counted recently. */
     public CompletableFuture<Boolean> record(UUID uuid, AnomalyType type, double quality, String context, long now) {
         String key = uuid + ":" + type;
-        Long last = lastRecorded.get(key);
-        if (last != null && now - last < cooldownMillis) return CompletableFuture.completedFuture(false);
-        lastRecorded.put(key, now);
-        return database.submit(c -> {
+        java.util.concurrent.atomic.AtomicBoolean accepted = new java.util.concurrent.atomic.AtomicBoolean();
+        lastRecorded.compute(key, (ignored, last) -> {
+            if (last == null || now - last >= cooldownMillis) {
+                accepted.set(true);
+                return now;
+            }
+            return last;
+        });
+        if (!accepted.get()) return CompletableFuture.completedFuture(false);
+
+        double safeQuality = Double.isFinite(quality) ? Math.max(0.0, Math.min(1.0, quality)) : 0.0;
+        String safeContext = context == null ? "" : context.substring(0, Math.min(context.length(), 2048));
+        CompletableFuture<Boolean> result = database.submit(c -> {
             List<Evidence> before = load(c, uuid);
-            Evidence added = new Evidence(0, uuid, now, type, type.severity(), quality, context, 0);
+            Evidence added = new Evidence(0, uuid, now, type, type.severity(), safeQuality, safeContext, 0);
             List<Evidence> after = new ArrayList<>(before);
             after.add(added);
             int impact = scores.impact(after, added, now);
             return DatabaseManager.update(c, "INSERT OR IGNORE INTO evidence(uuid,time,category,type,severity,quality,"
                             + "context,impact,fingerprint) VALUES(?,?,?,?,?,?,?,?,?)",
-                    uuid.toString(), now, type.category().name(), type.name(), type.severity(), quality, context,
+                    uuid.toString(), now, type.category().name(), type.name(), type.severity(), safeQuality, safeContext,
                     impact, key + ":" + now / cooldownMillis) > 0;
         });
+        result.whenComplete((stored, error) -> {
+            if (error != null || !Boolean.TRUE.equals(stored)) lastRecorded.remove(key, now);
+        });
+        return result;
     }
 
     public List<Evidence> load(Connection c, UUID uuid) throws SQLException {
