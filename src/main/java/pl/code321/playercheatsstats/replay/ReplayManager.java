@@ -254,7 +254,8 @@ public final class ReplayManager {
             return java.util.concurrent.CompletableFuture.completedFuture(java.util.Optional.empty());
         }
         var result = new java.util.concurrent.CompletableFuture<java.util.Optional<ReplayClip>>();
-        submitWriteTask(() -> {
+        try {
+            writer.execute(() -> {
             try (var files = Files.list(directory)) {
                 String prefix = player + "-";
                 Path nearest = files.filter(path -> path.getFileName().toString().startsWith(prefix)
@@ -288,7 +289,10 @@ public final class ReplayManager {
             } catch (Exception error) {
                 result.completeExceptionally(error);
             }
-        });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            result.completeExceptionally(rejected);
+        }
         return result;
     }
 
