@@ -18,10 +18,12 @@ public class MovementAnalyzer {
 
     private final DetectionEngine engine;
     private final double maxSpeed;
+    private final double maxCobwebSpeed;
 
     MovementAnalyzer(DetectionEngine engine, ConfigurationManager config) {
         this.engine = engine;
-        this.maxSpeed = Math.min(8.0, config.threshold("max-speed", 8.0));
+        this.maxSpeed = Math.min(12.0, config.threshold("max-speed", 8.0));
+        this.maxCobwebSpeed = Math.max(1.0, Math.min(8.0, config.threshold("max-cobweb-speed", 3.2)));
     }
 
     public void exempt(Player player, long millis) {
@@ -48,7 +50,23 @@ public class MovementAnalyzer {
 
         boolean[] surroundings = surroundings(player);
         boolean supported = surroundings[0];
-        if (surroundings[1]) {
+        boolean specialPhysics = surroundings[1];
+        boolean inCobweb = surroundings[2];
+
+        if (inCobweb) {
+            state.hoverTicks = 0;
+            state.airRise = 0;
+            state.windowDistance = 0;
+            state.windowStart = now;
+            state.fastWindows = 0;
+            trackCobwebSpeed(player, state, horizontal, now);
+            return;
+        }
+        state.cobwebDistance = 0;
+        state.cobwebWindowStart = now;
+        state.cobwebFastWindows = 0;
+
+        if (specialPhysics) {
             state.grace(1500);
             return;
         }
@@ -75,7 +93,6 @@ public class MovementAnalyzer {
         state.windowDistance += horizontal;
         long elapsed = now - state.windowStart;
         if (elapsed < 1000) return;
-        // A long gap means the player stood still; such a window says nothing about speed.
         if (elapsed < 1500) {
             state.observe(Category.MOVEMENT);
             double speed = state.windowDistance / (elapsed / 1000.0);
@@ -91,6 +108,43 @@ public class MovementAnalyzer {
         state.windowDistance = 0;
     }
 
+    private void trackCobwebSpeed(Player player, PlayerState state, double horizontal, long now) {
+        state.cobwebDistance += horizontal;
+        long elapsed = now - state.cobwebWindowStart;
+        if (elapsed < 1000) return;
+        if (elapsed > 1500) {
+            state.cobwebDistance = 0;
+            state.cobwebWindowStart = now;
+            state.cobwebFastWindows = 0;
+            return;
+        }
+
+        state.observe(Category.MOVEMENT);
+        double speed = state.cobwebDistance / (elapsed / 1000.0);
+        double attributeFactor = 1.0;
+        var attribute = XAttribute.of("movement_speed").map(XAttribute::get).map(player::getAttribute).orElse(null);
+        if (attribute != null) attributeFactor = Math.max(1.0, attribute.getValue() / 0.1);
+        double weavingFactor = amplifier(player, "weaving") > 0 ? 2.0 : 1.0;
+        double allowed = maxCobwebSpeed * attributeFactor * weavingFactor;
+
+        if (speed > allowed + 2.0) {
+            engine.flag(player, state, AnomalyType.COBWEB_SPEED, String.format(Locale.ROOT,
+                    "[EXTREME_COBWEB] Prędkość %.2f bloku/s wewnątrz pajęczyny; konserwatywny limit: %.2f bloku/s; "
+                            + "efekt Weaving: %s", speed, allowed, weavingFactor > 1 ? "tak" : "nie"));
+            state.cobwebFastWindows = 0;
+        } else {
+            state.cobwebFastWindows = speed > allowed ? state.cobwebFastWindows + 1 : 0;
+            if (state.cobwebFastWindows >= 2) {
+                engine.flag(player, state, AnomalyType.COBWEB_SPEED, String.format(Locale.ROOT,
+                        "Prędkość %.2f bloku/s wewnątrz pajęczyny przekracza limit %.2f bloku/s przez 2 pomiary",
+                        speed, allowed));
+                state.cobwebFastWindows = 0;
+            }
+        }
+        state.cobwebDistance = 0;
+        state.cobwebWindowStart = now;
+    }
+
     private static boolean exemptByMechanics(Player player) {
         GameMode mode = player.getGameMode();
         return mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR || player.getAllowFlight() || player.isFlying()
@@ -100,22 +154,28 @@ public class MovementAnalyzer {
                 || amplifier(player, "dolphins_grace") > 0;
     }
 
-    /** [0] something is under the feet, [1] a block with special physics is nearby. */
+    /** [0] supported, [1] special physics nearby, [2] player bounding box intersects a cobweb cell. */
     private static boolean[] surroundings(Player player) {
         BoundingBox box = player.getBoundingBox();
         var world = player.getWorld();
         boolean supported = false;
+        boolean special = false;
+        boolean cobweb = false;
         int feet = (int) Math.floor(box.getMinY());
+        int head = (int) Math.floor(box.getMaxY());
         for (int x = (int) Math.floor(box.getMinX() - 0.3); x <= (int) Math.floor(box.getMaxX() + 0.3); x++) {
             for (int z = (int) Math.floor(box.getMinZ() - 0.3); z <= (int) Math.floor(box.getMaxZ() + 0.3); z++) {
                 for (int y = feet - 2; y <= feet + 1; y++) {
-                    if (!world.isChunkLoaded(x >> 4, z >> 4)) return new boolean[]{true, true};
+                    if (!world.isChunkLoaded(x >> 4, z >> 4)) return new boolean[]{true, true, false};
                     var block = world.getBlockAt(x, y, z);
                     String name = block.getType().name();
-                    for (String special : SPECIAL_BLOCKS) {
-                        if (name.contains(special)) return new boolean[]{true, true};
+                    for (String token : SPECIAL_BLOCKS) {
+                        if (name.contains(token)) {
+                            special = true;
+                            break;
+                        }
                     }
-                    // Fences and walls are 1.5 blocks tall, so two layers below can still hold the player.
+                    if (name.equals("COBWEB") && y >= feet && y <= head) cobweb = true;
                     if (y <= feet && !block.isPassable() && block.getBoundingBox().getMaxY() >= box.getMinY() - 0.6) {
                         supported = true;
                     }
@@ -123,13 +183,12 @@ public class MovementAnalyzer {
             }
         }
         boolean onEntity = !supported && !player.getNearbyEntities(0.5, 1, 0.5).isEmpty();
-        return new boolean[]{supported || onEntity, false};
+        return new boolean[]{supported || onEntity, special, cobweb};
     }
 
     private double limit(Player player) {
         double factor = 1;
         var attribute = XAttribute.of("movement_speed").map(XAttribute::get).map(player::getAttribute).orElse(null);
-        // 0.13 is the vanilla sprinting value; higher values come from effects, items or server plugins.
         if (attribute != null) factor = Math.max(1, attribute.getValue() / 0.13);
         factor = Math.max(factor, player.getWalkSpeed() / 0.2);
         return maxSpeed * factor;
