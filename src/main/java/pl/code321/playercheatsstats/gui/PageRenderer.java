@@ -203,7 +203,7 @@ class PageRenderer {
         CategoryScore score = menu.data.score().categories().get(category);
         set(menu, 10, "BOOK", "&b&l" + config.text("category." + category),
                 List.of("&8Szczegółowa analiza kategorii"));
-        set(menu, 12, level(score.score()).pane(), level(score.score()) + "&lWynik: " + score.score() + "%",
+        set(menu, 12, level(score.score()).pane(), level(score.score()).color() + "&lWynik: " + score.score() + "%",
                 scoreLore(score.score(), score.confidence(), score.observations()));
         set(menu, 14, "EXPERIENCE_BOTTLE", "&bPewność analizy",
                 List.of(Format.bar(score.confidence(), accent()), t("observations", score.observations())));
