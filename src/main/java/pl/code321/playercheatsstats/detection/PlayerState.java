@@ -44,6 +44,8 @@ public class PlayerState {
     Location digBlock;
     long digStart;
     int digTicks;
+    boolean digInstant;
+    String digMaterial;
     int minedStone;
     int hiddenOres;
 
