@@ -41,11 +41,17 @@ public class DatabaseManager implements AutoCloseable {
     }};
 
     private final Logger logger;
+    private final File databaseFile;
     private final Connection connection;
     private final ThreadPoolExecutor executor;
 
     public DatabaseManager(File file, int queueSize, Logger logger) throws SQLException {
         this.logger = logger;
+        this.databaseFile = file.getAbsoluteFile();
+        File parent = databaseFile.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new SQLException("Could not create database directory: " + parent);
+        }
         try {
             Class.forName("org.sqlite.JDBC");
         } catch (ClassNotFoundException e) {
@@ -121,6 +127,71 @@ public class DatabaseManager implements AutoCloseable {
         PreparedStatement statement = c.prepareStatement(sql);
         for (int i = 0; i < args.length; i++) statement.setObject(i + 1, args[i]);
         return statement;
+    }
+
+
+    /**
+     * Creates a consistent SQLite snapshot. The operation is serialized behind queued writes,
+     * but uses a separate connection because VACUUM INTO cannot run inside a transaction.
+     */
+    public CompletableFuture<File> backup(File directory, int keep) {
+        CompletableFuture<File> future = new CompletableFuture<>();
+        try {
+            executor.execute(() -> {
+                File target = null;
+                try {
+                    if (!directory.exists() && !directory.mkdirs()) {
+                        throw new SQLException("Could not create backup directory: " + directory);
+                    }
+                    String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss")
+                            .format(new java.util.Date());
+                    target = new File(directory, "playercheatsstats-" + stamp + ".db");
+                    try (Connection backupConnection = DriverManager.getConnection(
+                            "jdbc:sqlite:" + databaseFile.getAbsolutePath());
+                         PreparedStatement statement = backupConnection.prepareStatement("VACUUM INTO ?")) {
+                        statement.setString(1, target.getAbsolutePath());
+                        statement.execute();
+                    }
+                    File[] backups = directory.listFiles((dir, name) ->
+                            name.startsWith("playercheatsstats-") && name.endsWith(".db"));
+                    if (backups != null) {
+                        java.util.Arrays.sort(backups, java.util.Comparator.comparingLong(File::lastModified).reversed());
+                        for (int i = Math.max(1, keep); i < backups.length; i++) {
+                            if (!backups[i].delete()) logger.warning("Could not remove old database backup: " + backups[i]);
+                        }
+                    }
+                    future.complete(target);
+                } catch (Throwable error) {
+                    logger.log(Level.WARNING, "Database backup failed", error);
+                    if (target != null && target.exists() && !target.delete()) {
+                        logger.warning("Could not remove incomplete backup: " + target);
+                    }
+                    future.completeExceptionally(error);
+                }
+            });
+        } catch (RejectedExecutionException error) {
+            future.completeExceptionally(error);
+        }
+        return future;
+    }
+
+    /** Runs SQLite's integrity_check after all earlier queued writes have completed. */
+    public CompletableFuture<String> integrityCheck() {
+        CompletableFuture<String> future = new CompletableFuture<>();
+        try {
+            executor.execute(() -> {
+                try (Statement statement = connection.createStatement();
+                     ResultSet result = statement.executeQuery("PRAGMA integrity_check")) {
+                    String value = result.next() ? result.getString(1) : "no-result";
+                    future.complete(value);
+                } catch (SQLException error) {
+                    future.completeExceptionally(error);
+                }
+            });
+        } catch (RejectedExecutionException error) {
+            future.completeExceptionally(error);
+        }
+        return future;
     }
 
     @Override
