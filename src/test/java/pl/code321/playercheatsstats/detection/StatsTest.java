@@ -20,6 +20,13 @@ class StatsTest {
     }
 
     @Test
+    void distanceToBoxUsesNearestSurfaceInsteadOfTheCenter() {
+        assertEquals(2.0, Stats.distanceToBox(0, 0, 0, 2, -1, -1, 4, 1, 1), 0.0001);
+        assertEquals(0.0, Stats.distanceToBox(3, 0, 0, 2, -1, -1, 4, 1, 1), 0.0001);
+        assertEquals(Math.sqrt(3), Stats.distanceToBox(0, 0, 0, 1, 1, 1, 2, 2, 2), 0.0001);
+    }
+
+    @Test
     void pitchOnlyChangesAreNotLostByTheRotationModel() {
         float from = -20.0f;
         float to = 18.0f;
