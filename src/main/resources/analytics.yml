@@ -13,12 +13,12 @@ score:
   half-life-days: 7
   saturation: 3.0
   repeat-factor: 0.75
-  evidence-cooldown-seconds: 20
+  evidence-cooldown-seconds: 5
   confidence-observations: 300
 
 thresholds:
   # Movement: conservative server-side observation thresholds.
-  max-speed: 9.0
+  max-speed: 8.0
   # Combat: suspicious attack-rate threshold; never a standalone proof.
   max-clicks-per-second: 20
   reach-tolerance: 0.6
