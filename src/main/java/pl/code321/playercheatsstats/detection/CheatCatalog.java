@@ -7,8 +7,9 @@ import java.util.List;
  * status describes what the current Paper event layer can observe.
  */
 public final class CheatCatalog {
+    /** Uses the same six categories as the existing inventory GUI. */
     public enum Family {
-        COMBAT, AIM, MOVEMENT, PLAYER, WORLD, MINING, INVENTORY, AUTOMATION, NETWORK, EXPLOIT
+        COMBAT, AIM, MOVEMENT, INTERACTION, MINING, BEHAVIOR
     }
 
     public enum Coverage {
@@ -35,20 +36,20 @@ public final class CheatCatalog {
         e("spider","Spider",Family.MOVEMENT,Coverage.PARTIAL_SIGNAL,"repeated unusual ascent near walls","Climbing and collision changes are confounders."),
         e("step","Step",Family.MOVEMENT,Coverage.PARTIAL_SIGNAL,"vertical displacement patterns","Slabs, stairs and server step settings matter."),
         e("nofall","NoFall",Family.MOVEMENT,Coverage.NOT_RELIABLY_OBSERVABLE,"landing and damage context","Damage may be changed by plugins or game rules."),
-        e("timer","Timer",Family.NETWORK,Coverage.PACKET_INTEGRATION_REQUIRED,"packet and tick cadence","Bukkit event cadence is insufficient."),
+        e("timer","Timer",Family.MOVEMENT,Coverage.PACKET_INTEGRATION_REQUIRED,"packet and tick cadence","Bukkit event cadence is insufficient."),
         e("blink","Blink",Family.NETWORK,Coverage.PACKET_INTEGRATION_REQUIRED,"movement packet gaps and bursts","Requires packet-level observation."),
         e("desync","Desync",Family.NETWORK,Coverage.PACKET_INTEGRATION_REQUIRED,"client/server movement divergence","Requires packet-level state."),
-        e("scaffold","Scaffold",Family.WORLD,Coverage.PARTIAL_SIGNAL,"placement rate, face and movement context","Legitimate bridging overlaps."),
+        e("scaffold","Scaffold",Family.INTERACTION,Coverage.PARTIAL_SIGNAL,"placement rate, face and movement context","Legitimate bridging overlaps."),
         e("tower","Tower",Family.MOVEMENT,Coverage.PARTIAL_SIGNAL,"vertical placement/movement sequences","Block types and jump mechanics matter."),
         e("fastplace","FastPlace",Family.WORLD,Coverage.PARTIAL_SIGNAL,"block placement intervals","Creative mode and server settings matter."),
         e("fastbreak","FastBreak",Family.MINING,Coverage.SIGNAL_ACTIVE,"estimated versus observed break duration","Tool, haste, effects and block state are accounted for."),
         e("nuker","Nuker",Family.MINING,Coverage.PARTIAL_SIGNAL,"break density and spatial clustering","Explosions, haste and efficient mining overlap."),
         e("xray","X-Ray",Family.MINING,Coverage.PARTIAL_SIGNAL,"hidden ore discovery ratios","World generation and exploration create false positives."),
         e("cavefinder","CaveFinder",Family.MINING,Coverage.PARTIAL_SIGNAL,"ore and cave discovery distribution","Statistical evidence only."),
-        e("autototem","AutoTotem",Family.INVENTORY,Coverage.PARTIAL_SIGNAL,"totem activation frequency","Bukkit cannot observe client-side replacement timing."),
+        e("autototem","AutoTotem",Family.INTERACTION,Coverage.PARTIAL_SIGNAL,"totem activation frequency","Bukkit cannot observe client-side replacement timing."),
         e("autocrystal","AutoCrystal",Family.COMBAT,Coverage.PARTIAL_SIGNAL,"crystal placement/use bursts","Fast legitimate combat overlaps."),
         e("autoanchor","AutoAnchor",Family.COMBAT,Coverage.PARTIAL_SIGNAL,"anchor interaction bursts","Fast legitimate combat overlaps."),
-        e("autorespawn","AutoRespawn",Family.AUTOMATION,Coverage.PACKET_INTEGRATION_REQUIRED,"respawn request timing","Needs packet/event timing correlation."),
+        e("autorespawn","AutoRespawn",Family.BEHAVIOR,Coverage.PACKET_INTEGRATION_REQUIRED,"respawn request timing","Needs packet/event timing correlation."),
         e("autopot","AutoPotion",Family.AUTOMATION,Coverage.PARTIAL_SIGNAL,"potion use timing and combat context","Server cannot see the client's automation source."),
         e("autosoup","AutoSoup",Family.AUTOMATION,Coverage.PARTIAL_SIGNAL,"consumption and inventory patterns","Legitimate rapid inventory actions overlap."),
         e("autofish","AutoFish",Family.AUTOMATION,Coverage.PARTIAL_SIGNAL,"repetitive fishing event timing","Fishing conditions and macros overlap."),
@@ -56,11 +57,11 @@ public final class CheatCatalog {
         e("inventorymove","InventoryMove",Family.INVENTORY,Coverage.PACKET_INTEGRATION_REQUIRED,"movement while inventory UI is open","Requires reliable inventory packet state."),
         e("inventorymacro","Inventory Macro",Family.INVENTORY,Coverage.PARTIAL_SIGNAL,"click cadence and repeated slot patterns","Human repetition can look similar."),
         e("fastloot","FastLoot",Family.INVENTORY,Coverage.PARTIAL_SIGNAL,"container click cadence","Container type and latency matter."),
-        e("dupe","Duplication Exploits",Family.EXPLOIT,Coverage.PACKET_INTEGRATION_REQUIRED,"inventory transaction consistency","Requires protocol and server transaction instrumentation."),
+        e("dupe","Duplication Exploits",Family.INTERACTION,Coverage.PACKET_INTEGRATION_REQUIRED,"inventory transaction consistency","Requires protocol and server transaction instrumentation."),
         e("freecam","Freecam",Family.NETWORK,Coverage.PACKET_INTEGRATION_REQUIRED,"camera/movement packet divergence","Not visible in ordinary Bukkit events."),
         e("ghosthand","Ghost Hand",Family.NETWORK,Coverage.PACKET_INTEGRATION_REQUIRED,"block interaction packet context","Requires packet-level interaction validation."),
         e("phase","Phase",Family.MOVEMENT,Coverage.PARTIAL_SIGNAL,"collision and position anomalies","Vehicles, portals and custom collision alter results."),
-        e("nofire","NoFire",Family.PLAYER,Coverage.NOT_RELIABLY_OBSERVABLE,"fire damage context","Fire resistance and plugin damage changes overlap."),
+        e("nofire","NoFire",Family.BEHAVIOR,Coverage.NOT_RELIABLY_OBSERVABLE,"fire damage context","Fire resistance and plugin damage changes overlap."),
         e("nofweb","Cobweb Bypass",Family.MOVEMENT,Coverage.SIGNAL_ACTIVE,"movement speed in cobwebs","Weaving and movement attributes are accounted for."),
         e("elytrafly","Elytra Movement",Family.MOVEMENT,Coverage.PARTIAL_SIGNAL,"glide trajectory and speed context","Legal rockets and server mechanics vary."),
         e("entityspeed","Entity Speed",Family.MOVEMENT,Coverage.PARTIAL_SIGNAL,"movement while mounted","Vehicle physics vary by server."),
