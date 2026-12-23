@@ -27,6 +27,11 @@ class Menu implements InventoryHolder {
     Inventory inventory;
     long lastClick;
     boolean busy;
+    // Temporary AI result shown below the paper button; cleared after ten seconds.
+    String aiResultMaterial;
+    String aiResultTitle;
+    java.util.List<String> aiResultLore = java.util.List.of();
+    long aiResultToken;
 
     Menu(UUID target, ProfileData data) {
         this.target = target;
