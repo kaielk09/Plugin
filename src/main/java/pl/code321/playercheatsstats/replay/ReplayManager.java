@@ -1,0 +1,270 @@
+package pl.code321.playercheatsstats.replay;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.Vector;
+
+import java.io.BufferedOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.GZIPOutputStream;
+
+/**
+ * Lightweight, dormant replay recorder.
+ *
+ * It records numeric movement snapshots only. It never creates a video, entities,
+ * particles, packets or a live replay scene. Clips are compressed and written away
+ * from the server thread; they are only data files until a viewer explicitly opens them.
+ */
+public final class ReplayManager {
+    private static final int MAGIC = 0x50435352; // PCSR
+    private static final int FORMAT_VERSION = 1;
+
+    private record Frame(long time, UUID world, double x, double y, double z,
+                         float yaw, float pitch, double vx, double vy, double vz,
+                         boolean onGround) {}
+
+    private record Pending(UUID player, long eventTime, String type, String context) {}
+
+    private final JavaPlugin plugin;
+    private final boolean enabled;
+    private final int sampleIntervalTicks;
+    private final long historyMillis;
+    private final long postRollMillis;
+    private final int maxFrames;
+    private final int maxClipsPerPlayer;
+    private final long maxStorageBytes;
+    private final long retentionMillis;
+    private final Path directory;
+    private final Map<UUID, Deque<Frame>> history = new HashMap<>();
+    private final Map<UUID, Long> lastCapture = new HashMap<>();
+    private final Map<UUID, List<Pending>> pending = new HashMap<>();
+    private final ThreadPoolExecutor writer;
+
+    public ReplayManager(JavaPlugin plugin) {
+        this.plugin = plugin;
+        var cfg = plugin.getConfig();
+        this.enabled = cfg.getBoolean("replay.enabled", true);
+        this.sampleIntervalTicks = Math.max(1, Math.min(20, cfg.getInt("replay.sample-interval-ticks", 2)));
+        this.historyMillis = Math.max(5, cfg.getInt("replay.history-seconds", 20)) * 1000L;
+        this.postRollMillis = Math.max(0, Math.min(10, cfg.getInt("replay.post-roll-seconds", 3))) * 1000L;
+        this.maxFrames = Math.max(40, cfg.getInt("replay.max-frames-per-player", 260));
+        this.maxClipsPerPlayer = Math.max(1, cfg.getInt("replay.max-clips-per-player", 20));
+        this.maxStorageBytes = Math.max(16, cfg.getInt("replay.max-storage-mb", 256)) * 1024L * 1024L;
+        this.retentionMillis = Math.max(1, cfg.getInt("replay.retention-days", 7)) * 86_400_000L;
+        this.directory = plugin.getDataFolder().toPath().resolve("replays");
+        this.writer = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(128), runnable -> {
+                    Thread thread = new Thread(runnable, "PlayerCHEATSstats-ReplayWriter");
+                    thread.setDaemon(true);
+                    return thread;
+                }, new ThreadPoolExecutor.AbortPolicy());
+
+        if (!enabled) return;
+        try {
+            Files.createDirectories(directory);
+        } catch (IOException error) {
+            plugin.getLogger().warning("Replay storage could not be created: " + error.getMessage());
+            return;
+        }
+        Bukkit.getScheduler().runTaskTimer(plugin, this::sampleOnlinePlayers,
+                sampleIntervalTicks, sampleIntervalTicks);
+        submitWriteTask(this::trimStorage);
+        plugin.getLogger().info("Dormant replay recorder enabled (snapshots only; no video rendering).");
+    }
+
+    private void sampleOnlinePlayers() {
+        if (!enabled) return;
+        long now = System.currentTimeMillis();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            Location location = player.getLocation();
+            if (location.getWorld() == null) continue;
+            Vector velocity = player.getVelocity();
+            Deque<Frame> frames = history.computeIfAbsent(player.getUniqueId(), ignored -> new ArrayDeque<>());
+            frames.addLast(new Frame(now, location.getWorld().getUID(),
+                    location.getX(), location.getY(), location.getZ(),
+                    location.getYaw(), location.getPitch(),
+                    velocity.getX(), velocity.getY(), velocity.getZ(), player.isOnGround()));
+            while (frames.size() > maxFrames || (!frames.isEmpty()
+                    && now - frames.peekFirst().time() > historyMillis + postRollMillis + 2_000L)) {
+                frames.removeFirst();
+            }
+        }
+    }
+
+    /**
+     * Starts a short capture around an accepted detection. Multiple detections for
+     * the same player within the configured grouping window share one dormant clip.
+     */
+    public void capture(Player player, String type, String context, long eventTime) {
+        if (!enabled || player == null || !player.isOnline()) return;
+        UUID uuid = player.getUniqueId();
+        long previous = lastCapture.getOrDefault(uuid, 0L);
+        if (eventTime - previous < 2_500L) return;
+        lastCapture.put(uuid, eventTime);
+
+        Pending capture = new Pending(uuid, eventTime, safe(type, 80), safe(context, 512));
+        pending.computeIfAbsent(uuid, ignored -> new ArrayList<>()).add(capture);
+        if (postRollMillis == 0) {
+            finishCapture(uuid, capture);
+        } else {
+            long delayTicks = Math.max(1, (postRollMillis + 49) / 50);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> finishCapture(uuid, capture), delayTicks);
+        }
+    }
+
+    private void finishCapture(UUID uuid, Pending capture) {
+        List<Pending> captures = pending.get(uuid);
+        if (captures == null || !captures.remove(capture)) return;
+        if (captures.isEmpty()) pending.remove(uuid);
+
+        Deque<Frame> source = history.get(uuid);
+        if (source == null || source.isEmpty()) return;
+        long from = capture.eventTime() - historyMillis;
+        long to = capture.eventTime() + postRollMillis;
+        List<Frame> snapshot = source.stream()
+                .filter(frame -> frame.time() >= from && frame.time() <= to)
+                .toList();
+        if (snapshot.isEmpty()) return;
+
+        String filename = uuid + "-" + capture.eventTime() + "-" + capture.type() + ".pcr";
+        Path target = directory.resolve(filename);
+        submitWriteTask(() -> writeClip(target, capture, snapshot));
+    }
+
+    private void writeClip(Path target, Pending capture, List<Frame> frames) {
+        try {
+            Files.createDirectories(directory);
+            try (var file = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW);
+                 var gzip = new GZIPOutputStream(new BufferedOutputStream(file));
+                 var out = new DataOutputStream(gzip)) {
+                out.writeInt(MAGIC);
+                out.writeInt(FORMAT_VERSION);
+                out.writeLong(capture.player().getMostSignificantBits());
+                out.writeLong(capture.player().getLeastSignificantBits());
+                out.writeLong(capture.eventTime());
+                writeString(out, capture.type());
+                writeString(out, capture.context());
+                out.writeInt(frames.size());
+                for (Frame frame : frames) {
+                    out.writeLong(frame.time());
+                    out.writeLong(frame.world().getMostSignificantBits());
+                    out.writeLong(frame.world().getLeastSignificantBits());
+                    out.writeDouble(frame.x());
+                    out.writeDouble(frame.y());
+                    out.writeDouble(frame.z());
+                    out.writeFloat(frame.yaw());
+                    out.writeFloat(frame.pitch());
+                    out.writeDouble(frame.vx());
+                    out.writeDouble(frame.vy());
+                    out.writeDouble(frame.vz());
+                    out.writeBoolean(frame.onGround());
+                }
+            }
+            trimStorage();
+        } catch (java.nio.file.FileAlreadyExistsException ignored) {
+            // A duplicate event must never overwrite an existing replay.
+        } catch (IOException error) {
+            plugin.getLogger().warning("Could not save replay clip: " + error.getMessage());
+        }
+    }
+
+    private static void writeString(DataOutputStream out, String value) throws IOException {
+        byte[] bytes = safe(value, 512).getBytes(StandardCharsets.UTF_8);
+        out.writeShort(bytes.length);
+        out.write(bytes);
+    }
+
+    private static String safe(String value, int maxLength) {
+        if (value == null) return "";
+        String clean = value.replace('\u0000', ' ');
+        return clean.substring(0, Math.min(clean.length(), maxLength));
+    }
+
+    private void trimStorage() {
+        if (!Files.isDirectory(directory)) return;
+        try (var files = Files.list(directory)) {
+            List<Path> clips = files.filter(path -> path.getFileName().toString().endsWith(".pcr"))
+                    .sorted(Comparator.comparingLong(this::lastModified)).toList();
+            long now = System.currentTimeMillis();
+            Map<String, Integer> perPlayer = new HashMap<>();
+            long totalBytes = 0;
+            for (Path clip : clips) {
+                try { totalBytes += Files.size(clip); } catch (IOException ignored) {}
+            }
+            for (Path clip : clips) {
+                String name = clip.getFileName().toString();
+                String player = name.length() >= 36 ? name.substring(0, 36) : name;
+                int count = perPlayer.merge(player, 1, Integer::sum);
+                long modified = lastModified(clip);
+                boolean expired = modified > 0 && now - modified > retentionMillis;
+                boolean tooMany = count > maxClipsPerPlayer;
+                boolean overLimit = totalBytes > maxStorageBytes;
+                if (expired || tooMany || overLimit) {
+                    try {
+                        long size = Files.size(clip);
+                        if (Files.deleteIfExists(clip)) totalBytes -= size;
+                        perPlayer.computeIfPresent(player, (ignored, current) -> Math.max(0, current - 1));
+                    } catch (IOException error) {
+                        plugin.getLogger().fine("Could not remove old replay " + name + ": " + error.getMessage());
+                    }
+                }
+            }
+        } catch (IOException error) {
+            plugin.getLogger().warning("Replay cleanup failed: " + error.getMessage());
+        }
+    }
+
+    private long lastModified(Path path) {
+        try { return Files.getLastModifiedTime(path).toMillis(); }
+        catch (IOException ignored) { return 0L; }
+    }
+
+    private void submitWriteTask(Runnable task) {
+        try {
+            writer.execute(task);
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            plugin.getLogger().warning("Replay writer queue is full; a replay maintenance/save task was skipped.");
+        }
+    }
+
+    public void quit(UUID uuid) {
+        if (!enabled) return;
+        List<Pending> captures = new ArrayList<>(pending.getOrDefault(uuid, List.of()));
+        for (Pending capture : captures) finishCapture(uuid, capture);
+        history.remove(uuid);
+        lastCapture.remove(uuid);
+    }
+
+    public void shutdown() {
+        if (!enabled) return;
+        for (UUID uuid : new ArrayList<>(pending.keySet())) quit(uuid);
+        writer.shutdown();
+        try {
+            if (!writer.awaitTermination(3, TimeUnit.SECONDS)) writer.shutdownNow();
+        } catch (InterruptedException interrupted) {
+            writer.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+        history.clear();
+        pending.clear();
+        lastCapture.clear();
+    }
+}
