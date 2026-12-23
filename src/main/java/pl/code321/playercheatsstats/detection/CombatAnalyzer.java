@@ -32,7 +32,7 @@ public class CombatAnalyzer {
         PlayerState.trim(state.swings, now, 3000);
         if (state.swings.size() > maxCps * 3 && now - state.lastAttack < 3000) {
             engine.flag(player, state, AnomalyType.HIGH_ATTACK_RATE,
-                    "clicks=" + state.swings.size() + " in 3s");
+                    "Wykryto " + state.swings.size() + " kliknięć ataku w ciągu 3 sekund");
             state.swings.clear();
         }
     }
@@ -52,7 +52,7 @@ public class CombatAnalyzer {
             PlayerState.push(state.attackIntervals, interval, 30);
             if (state.attackIntervals.size() == 30 && Stats.variation(state.attackIntervals) < 0.035) {
                 engine.flag(player, state, AnomalyType.REGULAR_ATTACKS, String.format(Locale.ROOT,
-                        "30 intervals, variation=%.3f", Stats.variation(state.attackIntervals)));
+                        "30 odstępów między atakami; współczynnik zmienności: %.3f", Stats.variation(state.attackIntervals)));
                 state.attackIntervals.clear();
             }
         }
@@ -62,7 +62,7 @@ public class CombatAnalyzer {
         state.recentHits.addLast(now);
         state.recentTargets.add(target.getUniqueId());
         if (state.recentTargets.size() >= 3) {
-            engine.flag(player, state, AnomalyType.MULTI_TARGET, "targets=" + state.recentTargets.size() + " within 100ms");
+            engine.flag(player, state, AnomalyType.MULTI_TARGET, "Trafienia w " + state.recentTargets.size() + " różne cele w czasie krótszym niż 100 ms");
             state.recentTargets.clear();
         }
 
@@ -81,10 +81,10 @@ public class CombatAnalyzer {
                 + target.getVelocity().length();
         if (distance > allowed) {
             state.reachHits.addLast(now);
-            PlayerState.trim(state.reachHits, now, 60_000);
-            if (state.reachHits.size() >= 3) {
+            PlayerState.trim(state.reachHits, now, 15_000);
+            if (state.reachHits.size() >= 2) {
                 engine.flag(player, state, AnomalyType.REACH, String.format(Locale.ROOT,
-                        "distance=%.2f allowed=%.2f, 3 hits within 60s", distance, allowed));
+                        "Odległość od celu: %.2f bloku; dozwolony zasięg: %.2f bloku; ping: %d ms; 2 trafienia poza zasięgiem w 15 s", distance, allowed, player.getPing()));
                 state.reachHits.clear();
             }
         }
@@ -94,7 +94,7 @@ public class CombatAnalyzer {
             double angle = Math.toDegrees(player.getEyeLocation().getDirection().angle(toCenter));
             if (angle > 100) {
                 engine.flag(player, state, AnomalyType.HIT_OUTSIDE_VIEW, String.format(Locale.ROOT,
-                        "angle=%.0f deg distance=%.2f", angle, distance));
+                        "Kąt między kierunkiem patrzenia a celem: %.0f°; odległość: %.2f bloku", angle, distance));
             }
         }
     }
