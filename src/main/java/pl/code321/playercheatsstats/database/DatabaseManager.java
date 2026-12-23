@@ -126,11 +126,27 @@ public class DatabaseManager implements AutoCloseable {
     @Override
     public void close() {
         executor.shutdown();
+        boolean terminated = false;
         try {
-            if (!executor.awaitTermination(15, TimeUnit.SECONDS)) logger.warning("Database queue did not finish in time.");
-            connection.close();
+            terminated = executor.awaitTermination(30, TimeUnit.SECONDS);
+            if (!terminated) {
+                logger.warning("Database queue is taking too long; requesting worker shutdown.");
+                executor.shutdownNow();
+                terminated = executor.awaitTermination(5, TimeUnit.SECONDS);
+            }
         } catch (InterruptedException e) {
+            executor.shutdownNow();
             Thread.currentThread().interrupt();
+            logger.warning("Interrupted while waiting for the database worker to stop.");
+        }
+
+        // The JDBC connection is shared with the worker. Never close it while a SQL task may still use it.
+        if (!terminated && !executor.isTerminated()) {
+            logger.severe("Database worker did not stop; leaving the connection open to avoid a concurrent-close race.");
+            return;
+        }
+        try {
+            connection.close();
         } catch (SQLException e) {
             logger.log(Level.WARNING, "Could not close the database", e);
         }
