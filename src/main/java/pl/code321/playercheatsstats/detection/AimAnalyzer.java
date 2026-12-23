@@ -20,7 +20,7 @@ public class AimAnalyzer {
         PlayerState state = engine.state(player);
         if (state == null || !engine.enabled(Category.AIM) || player.isInsideVehicle()) return;
         float yaw = Stats.yawDelta(from.getYaw(), to.getYaw());
-        float pitch = to.getPitch() - from.getPitch();
+        float pitch = Stats.pitchDelta(from.getPitch(), to.getPitch());
         if (yaw == 0 && pitch == 0) return;
         long now = System.currentTimeMillis();
         // Only camera movement around a fight is analysed. Pitch-only aim changes
