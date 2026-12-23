@@ -19,18 +19,25 @@ public class MiningAnalyzer {
         this.engine = engine;
     }
 
-    public void startDig(Player player, Block block) {
+    public void startDig(Player player, Block block, boolean instaBreak) {
         PlayerState state = engine.state(player);
         if (state == null) return;
         float speed = block.getBreakSpeed(player);
         state.digBlock = block.getLocation();
         state.digStart = System.currentTimeMillis();
-        state.digTicks = speed > 0 && speed < 1 ? (int) Math.ceil(1 / speed) : 0;
+        state.digTicks = speed > 0 && speed < 1 ? (int) Math.ceil(1.0 / speed) : 0;
+        state.digInstant = instaBreak || speed >= 1.0f;
+        state.digMaterial = block.getType().name();
     }
 
     public void stopDig(Player player) {
         PlayerState state = engine.state(player);
-        if (state != null) state.digBlock = null;
+        if (state != null) {
+            state.digBlock = null;
+            state.digTicks = 0;
+            state.digInstant = false;
+            state.digMaterial = null;
+        }
     }
 
     public void breakBlock(Player player, Block block) {
@@ -38,17 +45,29 @@ public class MiningAnalyzer {
         if (state == null) return;
         state.minuteBreaks++;
         boolean matching = state.digBlock != null && state.digBlock.equals(block.getLocation());
+        int expectedTicks = state.digTicks;
+        boolean instant = state.digInstant;
+        String material = state.digMaterial == null ? block.getType().name() : state.digMaterial;
+        long started = state.digStart;
         state.digBlock = null;
+        state.digTicks = 0;
+        state.digInstant = false;
+        state.digMaterial = null;
+
         if (player.getGameMode() != GameMode.SURVIVAL || !engine.enabled(Category.MINING)) return;
         state.observe(Category.MINING);
 
-        if (matching && state.digTicks >= 8) {
-            long taken = System.currentTimeMillis() - state.digStart;
-            long expected = state.digTicks * 50L;
-            // Effects or tool changes during digging speed it up, so require less than half the expected time.
-            if (taken + player.getPing() < expected / 2 && block.getBreakSpeed(player) < 1) {
+        if (matching && !instant && expectedTicks >= 8) {
+            long taken = Math.max(0, System.currentTimeMillis() - started);
+            long expected = expectedTicks * 50L;
+            long pingTolerance = Math.min(100, Math.max(0, player.getPing()) / 4L);
+            long threshold = (long) (expected * 0.5) + pingTolerance;
+            if (taken < threshold) {
+                boolean extreme = isExtremeFastBreak(expectedTicks, taken, player.getPing());
+                String prefix = extreme ? "[EXTREME_FAST_BREAK] " : "";
                 engine.flag(player, state, AnomalyType.FAST_BREAK, String.format(Locale.ROOT,
-                        "Blok: %s; czas zniszczenia: %d ms; szacowany czas minimalny: %d ms", block.getType(), taken, expected));
+                        "%sBlok: %s; czas zniszczenia: %d ms; oszacowany czas z serwerowego break speed: %d ms; ping: %d ms; próg: %d ms",
+                        prefix, material, taken, expected, player.getPing(), threshold));
             }
         }
 
@@ -70,10 +89,13 @@ public class MiningAnalyzer {
         }
     }
 
+    static boolean isExtremeFastBreak(int expectedTicks, long elapsedMillis, int ping) {
+        return expectedTicks >= 12 && elapsedMillis <= 50 && ping >= 0 && ping <= 120;
+    }
+
     private static boolean hidden(Block block) {
         for (BlockFace face : FACES) {
             Block side = block.getRelative(face);
-            // A neighbouring ore already dug from the same vein counts as visible.
             if (side.isPassable() || side.isLiquid()) return false;
         }
         return true;
