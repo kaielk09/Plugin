@@ -66,7 +66,8 @@ public class SuspicionScoreManager {
     private static boolean isExtremeEvidence(Evidence e) {
         if (e.context() == null) return false;
         return (e.type() == AnomalyType.REACH && e.context().startsWith("[EXTREME_REACH]"))
-                || (e.type() == AnomalyType.COBWEB_SPEED && e.context().startsWith("[EXTREME_COBWEB]"));
+                || (e.type() == AnomalyType.COBWEB_SPEED && e.context().startsWith("[EXTREME_COBWEB]"))
+                || (e.type() == AnomalyType.FAST_BREAK && e.context().startsWith("[EXTREME_FAST_BREAK]"));
     }
 
     private double dataConfidence(long observations) {
