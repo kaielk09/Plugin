@@ -116,27 +116,27 @@ public class PlayerManager {
     }
 
     public CompletableFuture<Optional<ProfileData>> load(UUID uuid) {
-        CompletableFuture<Optional<ProfileData>> existing = inFlightLoads.get(uuid);
+        CompletableFuture<Optional<ProfileData>> created = new CompletableFuture<>();
+        CompletableFuture<Optional<ProfileData>> existing = inFlightLoads.putIfAbsent(uuid, created);
         if (existing != null) return existing;
 
-        CompletableFuture<Optional<ProfileData>> created = database.submit(c -> {
+        database.submit(c -> {
             ProfileData.Profile profile;
-            try (PreparedStatement s = DatabaseManager.prepare(c,
+            try (PreparedStatement statement = DatabaseManager.prepare(c,
                     "SELECT name,first_join,last_join,playtime,sessions FROM players WHERE uuid=?", uuid.toString());
-                 ResultSet r = s.executeQuery()) {
-                if (!r.next()) return Optional.empty();
-                profile = new ProfileData.Profile(uuid, r.getString(1), r.getLong(2), r.getLong(3), r.getLong(4),
-                        r.getInt(5));
+                 ResultSet result = statement.executeQuery()) {
+                if (!result.next()) return Optional.empty();
+                profile = new ProfileData.Profile(uuid, result.getString(1), result.getLong(2), result.getLong(3),
+                        result.getLong(4), result.getInt(5));
             }
             List<Evidence> list = evidence.load(c, uuid);
             return Optional.of(new ProfileData(profile, score(c, uuid, list), list, history.sessions(c, uuid),
                     history.snapshots(c, uuid), alts.links(c, uuid), reports.list(uuid)));
+        }).whenComplete((value, error) -> {
+            if (error != null) created.completeExceptionally(error);
+            else created.complete(value);
+            inFlightLoads.remove(uuid, created);
         });
-
-        CompletableFuture<Optional<ProfileData>> raced = inFlightLoads.putIfAbsent(uuid, created);
-        if (raced != null) return raced;
-        // Register after insertion so even an immediately rejected/completed future is removed safely.
-        created.whenComplete((value, error) -> inFlightLoads.remove(uuid, created));
         return created;
     }
 
