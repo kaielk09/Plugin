@@ -51,7 +51,17 @@ public class SuspicionScoreManager {
         for (Evidence e : evidence) {
             if (e.id() > 0 && !seen.add(e.id())) continue;
             double age = Math.max(0, now - e.time()) / DAY;
-            double weight = e.severity() * e.quality() * Math.pow(0.5, age / settings.halfLifeDays());
+            double decay = Math.pow(0.5, age / settings.halfLifeDays());
+
+            // A server-confirmed single hit far beyond the effective 1.21.11 reach is a critical signal.
+            // Keep the 99 score only while the evidence is recent and its measurement quality is adequate.
+            if (e.type() == AnomalyType.REACH && e.context() != null
+                    && e.context().startsWith("[EXTREME_REACH]")
+                    && e.quality() * decay >= 0.50) {
+                return 99;
+            }
+
+            double weight = e.severity() * e.quality() * decay;
             byType.computeIfAbsent(e.type(), k -> new ArrayList<>()).add(weight);
         }
         double raw = 0;
