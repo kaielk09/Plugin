@@ -15,6 +15,7 @@ import pl.code321.playercheatsstats.gui.GuiManager;
 import pl.code321.playercheatsstats.history.HistoryManager;
 import pl.code321.playercheatsstats.player.PlayerManager;
 import pl.code321.playercheatsstats.report.ReportManager;
+import pl.code321.playercheatsstats.replay.ReplayManager;
 import pl.code321.playercheatsstats.score.SuspicionScoreManager;
 
 import java.io.File;
@@ -25,6 +26,7 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
     private DatabaseManager database;
     private DetectionEngine engine;
     private GuiManager gui;
+    private ReplayManager replays;
 
     @Override
     public void onEnable() {
@@ -46,7 +48,8 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
         ReportManager reports = new ReportManager(new File(getDataFolder(), "reports"), config);
         PlayerManager players = new PlayerManager(database, evidence, history, alts, scores, reports);
 
-        engine = new DetectionEngine(this, config, players, evidence, new BaselineManager(database));
+        replays = new ReplayManager(this);
+        engine = new DetectionEngine(this, config, players, evidence, new BaselineManager(database), replays);
         gui = new GuiManager(this, config, players, engine, reports);
         new ApiManager(this, players);
 
@@ -114,6 +117,7 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
     public void onDisable() {
         if (gui != null) gui.closeAll();
         if (engine != null) engine.shutdown();
+        if (replays != null) replays.shutdown();
         if (database != null) database.close();
     }
 }
