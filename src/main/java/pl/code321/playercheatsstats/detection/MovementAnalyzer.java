@@ -1,0 +1,144 @@
+package pl.code321.playercheatsstats.detection;
+
+import com.cryptomorin.xseries.XAttribute;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.util.BoundingBox;
+import pl.code321.playercheatsstats.config.ConfigurationManager;
+import pl.code321.playercheatsstats.model.AnomalyType;
+import pl.code321.playercheatsstats.model.Category;
+
+import java.util.Locale;
+
+public class MovementAnalyzer {
+    private static final String[] SPECIAL_BLOCKS = {"ICE", "SLIME", "HONEY", "_BED", "SOUL_", "BUBBLE", "WATER",
+            "LAVA", "LADDER", "VINE", "SCAFFOLDING", "POWDER_SNOW", "COBWEB"};
+
+    private final DetectionEngine engine;
+    private final double maxSpeed;
+
+    MovementAnalyzer(DetectionEngine engine, ConfigurationManager config) {
+        this.engine = engine;
+        this.maxSpeed = config.threshold("max-speed", 9);
+    }
+
+    public void exempt(Player player, long millis) {
+        PlayerState state = engine.state(player);
+        if (state != null) state.grace(millis);
+    }
+
+    public void move(Player player, Location from, Location to) {
+        PlayerState state = engine.state(player);
+        if (state == null || !engine.enabled(Category.MOVEMENT) || from.getWorld() != to.getWorld()) return;
+        double dx = to.getX() - from.getX();
+        double dy = to.getY() - from.getY();
+        double dz = to.getZ() - from.getZ();
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+        if (horizontal == 0 && dy == 0) return;
+        state.minuteDistance += horizontal;
+
+        long now = System.currentTimeMillis();
+        if (exemptByMechanics(player)) {
+            state.grace(1500);
+            return;
+        }
+        if (now < state.graceUntil) return;
+
+        boolean[] surroundings = surroundings(player);
+        boolean supported = surroundings[0];
+        if (surroundings[1]) {
+            state.grace(1500);
+            return;
+        }
+
+        if (supported) {
+            state.hoverTicks = 0;
+            state.airRise = 0;
+        } else {
+            if (Math.abs(dy) < 0.03) state.hoverTicks++;
+            else state.hoverTicks = Math.max(0, state.hoverTicks - 1);
+            if (dy > 0) state.airRise += dy;
+            if (state.hoverTicks > 30) {
+                engine.flag(player, state, AnomalyType.HOVER, "airborne without vertical change for " + state.hoverTicks + " moves");
+                state.hoverTicks = 0;
+            }
+            double allowedRise = 1.6 + amplifier(player, "jump_boost") * 0.9;
+            if (state.airRise > allowedRise + 0.5) {
+                engine.flag(player, state, AnomalyType.IMPOSSIBLE_ASCENT, String.format(Locale.ROOT,
+                        "rise=%.2f allowed=%.2f", state.airRise, allowedRise));
+                state.airRise = 0;
+            }
+        }
+
+        state.windowDistance += horizontal;
+        long elapsed = now - state.windowStart;
+        if (elapsed < 1000) return;
+        // A long gap means the player stood still; such a window says nothing about speed.
+        if (elapsed < 1500) {
+            state.observe(Category.MOVEMENT);
+            double speed = state.windowDistance / (elapsed / 1000.0);
+            double limit = limit(player);
+            state.fastWindows = speed > limit ? state.fastWindows + 1 : 0;
+            if (state.fastWindows >= 3) {
+                engine.flag(player, state, AnomalyType.SPEED_SUSTAINED, String.format(Locale.ROOT,
+                        "speed=%.1f b/s limit=%.1f, 3 consecutive seconds", speed, limit));
+                state.fastWindows = 0;
+            }
+        }
+        state.windowStart = now;
+        state.windowDistance = 0;
+    }
+
+    private static boolean exemptByMechanics(Player player) {
+        GameMode mode = player.getGameMode();
+        return mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR || player.getAllowFlight() || player.isFlying()
+                || player.isGliding() || player.isRiptiding() || player.isInsideVehicle() || player.isSwimming()
+                || player.isInWater() || player.isClimbing() || player.isDead()
+                || amplifier(player, "levitation") > 0 || amplifier(player, "slow_falling") > 0
+                || amplifier(player, "dolphins_grace") > 0;
+    }
+
+    /** [0] something is under the feet, [1] a block with special physics is nearby. */
+    private static boolean[] surroundings(Player player) {
+        BoundingBox box = player.getBoundingBox();
+        var world = player.getWorld();
+        boolean supported = false;
+        int feet = (int) Math.floor(box.getMinY());
+        for (int x = (int) Math.floor(box.getMinX() - 0.3); x <= (int) Math.floor(box.getMaxX() + 0.3); x++) {
+            for (int z = (int) Math.floor(box.getMinZ() - 0.3); z <= (int) Math.floor(box.getMaxZ() + 0.3); z++) {
+                for (int y = feet - 2; y <= feet + 1; y++) {
+                    if (!world.isChunkLoaded(x >> 4, z >> 4)) return new boolean[]{true, true};
+                    var block = world.getBlockAt(x, y, z);
+                    String name = block.getType().name();
+                    for (String special : SPECIAL_BLOCKS) {
+                        if (name.contains(special)) return new boolean[]{true, true};
+                    }
+                    // Fences and walls are 1.5 blocks tall, so two layers below can still hold the player.
+                    if (y <= feet && !block.isPassable() && block.getBoundingBox().getMaxY() >= box.getMinY() - 0.6) {
+                        supported = true;
+                    }
+                }
+            }
+        }
+        boolean onEntity = !supported && !player.getNearbyEntities(0.5, 1, 0.5).isEmpty();
+        return new boolean[]{supported || onEntity, false};
+    }
+
+    private double limit(Player player) {
+        double factor = 1;
+        var attribute = XAttribute.of("movement_speed").map(XAttribute::get).map(player::getAttribute).orElse(null);
+        // 0.13 is the vanilla sprinting value; higher values come from effects, items or server plugins.
+        if (attribute != null) factor = Math.max(1, attribute.getValue() / 0.13);
+        factor = Math.max(factor, player.getWalkSpeed() / 0.2);
+        return maxSpeed * factor;
+    }
+
+    private static int amplifier(Player player, String key) {
+        for (PotionEffect effect : player.getActivePotionEffects()) {
+            if (effect.getType().getKey().getKey().equals(key)) return effect.getAmplifier() + 1;
+        }
+        return 0;
+    }
+}

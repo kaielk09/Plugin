@@ -1,0 +1,144 @@
+package pl.code321.playercheatsstats.detection;
+
+import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.*;
+import org.bukkit.event.entity.*;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.*;
+import org.bukkit.event.vehicle.VehicleExitEvent;
+import org.bukkit.inventory.EquipmentSlot;
+
+public class DetectionListener implements Listener {
+    private final DetectionEngine engine;
+
+    public DetectionListener(DetectionEngine engine) {
+        this.engine = engine;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        engine.join(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent event) {
+        engine.quit(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent event) {
+        if (event instanceof PlayerTeleportEvent) return;
+        Player player = event.getPlayer();
+        var from = event.getFrom();
+        var to = event.getTo();
+        engine.aim().rotate(player, from, to);
+        engine.movement().move(player, from, to);
+        PlayerState state = engine.state(player);
+        if (state != null && state.minuteViews.size() < 8) {
+            state.minuteViews.add(BehaviorAnalyzer.view(to.getYaw(), to.getPitch()));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onTeleport(PlayerTeleportEvent event) {
+        engine.movement().exempt(event.getPlayer(), 3000);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onVelocity(PlayerVelocityEvent event) {
+        engine.movement().exempt(event.getPlayer(), 2000 + (long) (event.getVelocity().length() * 1500));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDamaged(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player player) engine.movement().exempt(player, 2000);
+    }
+
+    @EventHandler
+    public void onRespawn(PlayerRespawnEvent event) {
+        engine.movement().exempt(event.getPlayer(), 3000);
+    }
+
+    @EventHandler
+    public void onGameMode(PlayerGameModeChangeEvent event) {
+        engine.movement().exempt(event.getPlayer(), 3000);
+    }
+
+    @EventHandler
+    public void onFlight(PlayerToggleFlightEvent event) {
+        engine.movement().exempt(event.getPlayer(), 3000);
+    }
+
+    @EventHandler
+    public void onGlide(EntityToggleGlideEvent event) {
+        if (event.getEntity() instanceof Player player) engine.movement().exempt(player, 4000);
+    }
+
+    @EventHandler
+    public void onRiptide(PlayerRiptideEvent event) {
+        engine.movement().exempt(event.getPlayer(), 4000);
+    }
+
+    @EventHandler
+    public void onVehicleExit(VehicleExitEvent event) {
+        if (event.getExited() instanceof Player player) engine.movement().exempt(player, 2000);
+    }
+
+    @EventHandler
+    public void onProjectile(ProjectileLaunchEvent event) {
+        if (event.getEntity().getShooter() instanceof Player player
+                && event.getEntity().getType().name().contains("WIND_CHARGE")) {
+            engine.movement().exempt(player, 5000);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onAttack(EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player player
+                && event.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
+            engine.combat().attack(player, event.getEntity());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSwing(PlayerAnimationEvent event) {
+        engine.combat().swing(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onInteract(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || event.useInteractedBlock() == Event.Result.DENY) return;
+        if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
+            engine.interaction().interact(event.getPlayer(), event.getClickedBlock());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent event) {
+        engine.interaction().place(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDig(BlockDamageEvent event) {
+        engine.mining().startDig(event.getPlayer(), event.getBlock());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDigAbort(BlockDamageAbortEvent event) {
+        engine.mining().stopDig(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent event) {
+        engine.mining().breakBlock(event.getPlayer(), event.getBlock());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (event.getWhoClicked() instanceof Player player) engine.interaction().inventoryClick(player);
+    }
+}

@@ -1,0 +1,340 @@
+package pl.code321.playercheatsstats.gui;
+
+import com.cryptomorin.xseries.XMaterial;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Bukkit;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
+import pl.code321.playercheatsstats.config.ConfigurationManager;
+import pl.code321.playercheatsstats.model.*;
+import pl.code321.playercheatsstats.util.Format;
+
+import java.util.*;
+import java.util.function.Consumer;
+
+class PageRenderer {
+    private static final int[] LIST_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
+    private static final Tab[] NAVIGATION = {Tab.OVERVIEW, Tab.MOVEMENT, Tab.COMBAT, Tab.AIM, Tab.INTERACTION,
+            Tab.MINING, Tab.RISK, Tab.EVIDENCE, Tab.HISTORY};
+
+    private final GuiManager gui;
+    private final ConfigurationManager config;
+
+    PageRenderer(GuiManager gui, ConfigurationManager config) {
+        this.gui = gui;
+        this.config = config;
+    }
+
+    private String t(String key, Object... args) {
+        return config.text("gui." + key, args);
+    }
+
+    private String accent() {
+        return config.main().getString("gui.accent-color", "&b");
+    }
+
+    private Level level(int score) {
+        return Level.of(score, config.levels());
+    }
+
+    String title(Menu menu) {
+        return t("title", menu.data.profile().name(), t("tab." + menu.view.tab()));
+    }
+
+    void render(Menu menu) {
+        if (menu.inventory == null) {
+            menu.inventory = Bukkit.createInventory(menu, 54, ConfigurationManager.color(title(menu)));
+        }
+        menu.inventory.clear();
+        menu.actions.clear();
+        frame(menu);
+        switch (menu.view.tab()) {
+            case OVERVIEW -> overview(menu);
+            case RISK -> risk(menu);
+            case EVIDENCE -> evidenceList(menu);
+            case DETAIL -> detail(menu);
+            case HISTORY -> history(menu);
+            case ALTS -> alts(menu);
+            case REPORTS -> reports(menu);
+            default -> category(menu, menu.view.tab().category);
+        }
+    }
+
+    private void frame(Menu menu) {
+        String background = config.main().getString("gui.background-material", "BLACK_STAINED_GLASS_PANE");
+        ItemStack filler = item(background, " ", List.of());
+        for (int slot = 0; slot < 9; slot++) menu.inventory.setItem(slot, filler);
+        for (int slot = 45; slot < 54; slot++) menu.inventory.setItem(slot, filler);
+        menu.inventory.setItem(4, head(menu));
+
+        for (int i = 0; i < NAVIGATION.length; i++) navigation(menu, 36 + i, NAVIGATION[i]);
+        navigation(menu, 47, Tab.ALTS);
+        navigation(menu, 51, Tab.REPORTS);
+        button(menu, 45, "ARROW", t("back"), List.of(), click -> {
+            Menu.View previous = menu.back.poll();
+            gui.show(menu, previous != null ? previous : Menu.View.of(Tab.OVERVIEW), false);
+        });
+        button(menu, 49, "SUNFLOWER", t("refresh"), List.of(), click -> {
+            if (menu.inventory.getViewers().stream().findFirst().orElse(null)
+                    instanceof org.bukkit.entity.Player viewer) gui.refresh(viewer, menu);
+        });
+        button(menu, 53, "BARRIER", t("close"), List.of(), click -> gui.close(menu));
+    }
+
+    private void navigation(Menu menu, int slot, Tab tab) {
+        boolean active = menu.view.tab() == tab;
+        button(menu, slot, tab.icon, (active ? "&f&l» " : accent()) + t("tab." + tab), List.of(t("open")),
+                click -> gui.show(menu, Menu.View.of(tab), true));
+    }
+
+    private ItemStack head(Menu menu) {
+        var profile = menu.data.profile();
+        boolean online = Bukkit.getPlayer(profile.uuid()) != null;
+        ItemStack head = item("PLAYER_HEAD", accent() + "&l" + profile.name(), List.of(
+                "&8" + profile.uuid(),
+                t("status", t(online ? "online" : "offline")),
+                t("playtime", Format.duration(profile.playtime()))));
+        if (head.getItemMeta() instanceof SkullMeta meta) {
+            meta.setOwningPlayer(Bukkit.getOfflinePlayer(profile.uuid()));
+            head.setItemMeta(meta);
+        }
+        return head;
+    }
+
+    private List<String> scoreLore(int score, int confidence, long observations) {
+        Level level = level(score);
+        List<String> lore = new ArrayList<>();
+        lore.add(Format.bar(observations > 0 || score > 0 ? score : -1, level.color()));
+        lore.add(level.color() + config.text("level." + level));
+        lore.add(t("confidence", confidence));
+        if (confidence < 40) lore.add(t("low-confidence"));
+        lore.add(t("observations", observations));
+        return lore;
+    }
+
+    private void mainScore(Menu menu, int slot) {
+        CheatSuspicionScore score = menu.data.score();
+        Level level = level(score.score());
+        List<String> lore = scoreLore(score.score(), score.confidence(), score.observations());
+        lore.add(t("updated", Format.date(score.calculatedAt())));
+        lore.add(t("not-proof"));
+        set(menu, slot, level.pane(), level.color() + "&l" + t("css") + " " + score.score() + "%", lore);
+    }
+
+    private void categoryCard(Menu menu, int slot, Category category) {
+        CategoryScore score = menu.data.score().categories().get(category);
+        List<String> lore = scoreLore(score.score(), score.confidence(), score.observations());
+        lore.add(t("evidence-count", score.evidenceCount()));
+        lore.add(t("open"));
+        Tab tab = Tab.of(category);
+        button(menu, slot, tab.icon, level(score.score()).color() + config.text("category." + category), lore,
+                click -> gui.show(menu, Menu.View.of(tab), true));
+    }
+
+    private void overview(Menu menu) {
+        var data = menu.data;
+        var score = data.score();
+        set(menu, 11, "EXPERIENCE_BOTTLE", accent() + t("confidence", score.confidence()),
+                List.of(Format.bar(score.confidence(), accent())));
+        mainScore(menu, 13);
+        set(menu, 15, "ENDER_EYE", accent() + t("observations", score.observations()),
+                List.of(t("evidence-count", data.evidence().size())));
+        int[] slots = {19, 20, 21, 23, 24, 25};
+        for (int i = 0; i < slots.length; i++) categoryCard(menu, slots[i], Category.values()[i]);
+
+        List<String> summary = new ArrayList<>();
+        for (CategoryScore c : score.categories().values()) {
+            summary.add("&7" + config.text("category." + c.category()));
+            summary.add(Format.bar(c.observations() > 0 ? c.score() : -1, level(c.score()).color()));
+        }
+        set(menu, 29, "MAP", accent() + t("summary"), summary);
+        if (data.evidence().isEmpty()) {
+            set(menu, 31, "GRAY_DYE", accent() + t("latest"), List.of(t("none")));
+        } else {
+            evidenceItem(menu, 31, data.evidence().getFirst());
+        }
+        var p = data.profile();
+        set(menu, 33, "CLOCK", accent() + t("profile"), List.of(t("first-join", Format.date(p.firstJoin())),
+                t("last-join", Format.date(p.lastJoin())), t("sessions", p.sessions()),
+                t("playtime", Format.duration(p.playtime()))));
+    }
+
+    /** Oldest on the left, newest on the right. */
+    private void chart(Menu menu, int firstSlot, int categoryIndex) {
+        var history = menu.data.history();
+        int count = Math.min(9, history.size());
+        if (count == 0) {
+            set(menu, firstSlot + 4, "GRAY_DYE", accent() + t("score-history"), List.of(t("none")));
+            return;
+        }
+        for (int i = 0; i < count; i++) {
+            var snapshot = history.get(count - 1 - i);
+            int value = categoryIndex < 0 ? snapshot.score() : snapshot.categories()[categoryIndex];
+            Level level = level(value);
+            set(menu, firstSlot + i, level.pane(), level.color() + value + "%",
+                    List.of(t("time", Format.date(snapshot.time())), Format.bar(value, level.color())));
+        }
+    }
+
+    private void category(Menu menu, Category category) {
+        categoryCard(menu, 13, category);
+        menu.actions.remove(13);
+        var own = menu.data.evidence().stream().filter(e -> e.category() == category).limit(7).toList();
+        if (own.isEmpty()) set(menu, 22, "GRAY_DYE", accent() + t("latest"), List.of(t("none")));
+        for (int i = 0; i < own.size(); i++) evidenceItem(menu, 19 + i, own.get(i));
+        button(menu, 16, "WRITABLE_BOOK", accent() + t("all-evidence"), List.of(t("open")), click ->
+                gui.show(menu, new Menu.View(Tab.EVIDENCE, 0, category, false, 0, 0), true));
+        chart(menu, 27, category.ordinal());
+    }
+
+    private void risk(Menu menu) {
+        mainScore(menu, 13);
+        int[] slots = {10, 11, 12, 14, 15, 16};
+        for (int i = 0; i < slots.length; i++) categoryCard(menu, slots[i], Category.values()[i]);
+        var top = menu.data.evidence().stream()
+                .sorted(Comparator.comparingDouble((Evidence e) -> e.severity() * e.quality()).reversed()
+                        .thenComparing(Comparator.comparingLong(Evidence::time).reversed()))
+                .limit(3).toList();
+        for (int i = 0; i < top.size(); i++) evidenceItem(menu, 19 + i, top.get(i));
+        var recent = menu.data.evidence().stream().limit(3).toList();
+        for (int i = 0; i < recent.size(); i++) evidenceItem(menu, 23 + i, recent.get(i));
+        chart(menu, 27, -1);
+    }
+
+    private void evidenceItem(Menu menu, int slot, Evidence e) {
+        Level level = level(Format.percent(e.severity()));
+        button(menu, slot, "BOOK", level.color() + config.text("anomaly." + e.type()), List.of(
+                        t("category", config.text("category." + e.category())),
+                        t("severity", Format.percent(e.severity())),
+                        t("time", Format.date(e.time())),
+                        t("open")),
+                click -> gui.show(menu, new Menu.View(Tab.DETAIL, 0, null, false, 0, e.id()), true));
+    }
+
+    private <T> void paginate(Menu menu, List<T> entries, java.util.function.BiConsumer<Integer, T> draw) {
+        int pages = Math.max(1, (entries.size() + LIST_SLOTS.length - 1) / LIST_SLOTS.length);
+        int page = Math.min(menu.view.page(), pages - 1);
+        if (entries.isEmpty()) set(menu, 13, "GRAY_DYE", t("none"), List.of());
+        for (int i = 0; i < LIST_SLOTS.length && page * LIST_SLOTS.length + i < entries.size(); i++) {
+            draw.accept(LIST_SLOTS[i], entries.get(page * LIST_SLOTS.length + i));
+        }
+        List<String> lore = List.of(t("page", page + 1, pages));
+        if (page > 0) button(menu, 27, "ARROW", t("previous"), lore,
+                click -> gui.show(menu, menu.view.page(page - 1), false));
+        if (page < pages - 1) button(menu, 35, "ARROW", t("next"), lore,
+                click -> gui.show(menu, menu.view.page(page + 1), false));
+        set(menu, 31, "PAPER", t("page", page + 1, pages), List.of());
+    }
+
+    private void evidenceList(Menu menu) {
+        var view = menu.view;
+        var entries = new ArrayList<>(menu.data.evidence().stream()
+                .filter(e -> view.filter() == null || e.category() == view.filter()).toList());
+        if (view.oldestFirst()) Collections.reverse(entries);
+        paginate(menu, entries, (slot, e) -> evidenceItem(menu, slot, e));
+        String filterName = view.filter() == null ? t("all") : config.text("category." + view.filter());
+        button(menu, 29, "HOPPER", accent() + t("filter", filterName), List.of(t("switch-view")), click -> {
+            int next = view.filter() == null ? 0 : view.filter().ordinal() + 1;
+            Category filter = next < Category.values().length ? Category.values()[next] : null;
+            gui.show(menu, new Menu.View(Tab.EVIDENCE, 0, filter, view.oldestFirst(), 0, 0), false);
+        });
+        button(menu, 33, "COMPARATOR", accent() + t(view.oldestFirst() ? "sort-old" : "sort-new"),
+                List.of(t("switch-view")), click ->
+                        gui.show(menu, new Menu.View(Tab.EVIDENCE, 0, view.filter(), !view.oldestFirst(), 0, 0), false));
+    }
+
+    private void detail(Menu menu) {
+        Evidence e = menu.data.evidence().stream().filter(x -> x.id() == menu.view.evidenceId()).findFirst()
+                .orElse(null);
+        if (e == null) {
+            set(menu, 13, "GRAY_DYE", t("none"), List.of());
+            return;
+        }
+        set(menu, 13, "WRITTEN_BOOK", level(Format.percent(e.severity())).color()
+                + config.text("anomaly." + e.type()), List.of(t("id", e.id()), t("time", Format.date(e.time()))));
+        set(menu, 20, "REDSTONE", accent() + t("severity", Format.percent(e.severity())),
+                List.of(Format.bar(Format.percent(e.severity()), accent())));
+        set(menu, 21, "SPYGLASS", accent() + t("quality", Format.percent(e.quality())),
+                List.of(Format.bar(Format.percent(e.quality()), accent())));
+        List<String> context = new ArrayList<>();
+        for (String part : e.context().split("; ")) context.add("&f" + part);
+        set(menu, 22, "OAK_SIGN", accent() + t("context", ""), context);
+        int current = new pl.code321.playercheatsstats.score.SuspicionScoreManager(config.scoreSettings())
+                .impact(menu.data.evidence(), e, menu.data.score().calculatedAt());
+        set(menu, 23, "GOLD_NUGGET", accent() + t("current-impact", current),
+                List.of(t("impact", (int) e.impact())));
+        categoryCard(menu, 24, e.category());
+    }
+
+    private void history(Menu menu) {
+        int mode = menu.view.mode();
+        if (mode == 0) {
+            paginate(menu, menu.data.sessions(), (slot, s) -> set(menu, slot, "CLOCK", accent() + t("session"),
+                    List.of(t("time", Format.date(s.start())), t("duration", Format.duration(s.end() - s.start())))));
+        } else if (mode == 1) {
+            paginate(menu, menu.data.history(), (slot, s) -> set(menu, slot, level(s.score()).pane(),
+                    level(s.score()).color() + s.score() + "%",
+                    List.of(t("time", Format.date(s.time())), t("confidence", s.confidence()))));
+        } else {
+            paginate(menu, menu.data.evidence(), (slot, e) -> evidenceItem(menu, slot, e));
+        }
+        String[] keys = {"history-sessions", "history-scores", "history-anomalies"};
+        button(menu, 29, "HOPPER", accent() + t(keys[mode]), List.of(t("switch-view")), click ->
+                gui.show(menu, new Menu.View(Tab.HISTORY, 0, null, false, (mode + 1) % 3, 0), false));
+    }
+
+    private void alts(Menu menu) {
+        if (!config.privacy().getBoolean("alt-analysis", true)) {
+            set(menu, 13, "BARRIER", t("alt-disabled"), List.of());
+            return;
+        }
+        paginate(menu, menu.data.alts(), (slot, alt) -> button(menu, slot, "NAME_TAG", accent() + alt.name(), List.of(
+                "&8" + alt.uuid(),
+                t("first-join", Format.date(alt.firstSeen())),
+                t("last-join", Format.date(alt.lastSeen())),
+                t("alt-basis", alt.sharedHashes()),
+                t("alt-shared", alt.accountsOnNetwork()),
+                t("alt-overlap", Format.duration(alt.overlap())),
+                t("alt-confidence", alt.confidence()),
+                t("alt-note"),
+                t("open")), click -> {
+            if (menu.inventory.getViewers().stream().findFirst().orElse(null)
+                    instanceof org.bukkit.entity.Player viewer) gui.open(viewer, alt.uuid());
+        }));
+    }
+
+    private void reports(Menu menu) {
+        button(menu, 13, "WRITABLE_BOOK", accent() + t("generate"), List.of(t("report-folder"), t("open")),
+                click -> gui.report(menu));
+        var names = menu.data.reports();
+        for (int i = 0; i < Math.min(7, names.size()); i++) {
+            set(menu, 19 + i, "PAPER", accent() + t("report-file"), List.of("&7" + names.get(i)));
+        }
+    }
+
+    private void set(Menu menu, int slot, String material, String name, List<String> lore) {
+        menu.inventory.setItem(slot, item(material, name, lore));
+    }
+
+    private void button(Menu menu, int slot, String material, String name, List<String> lore,
+                        Consumer<ClickType> action) {
+        set(menu, slot, material, name, lore);
+        menu.actions.put(slot, action);
+    }
+
+    private static ItemStack item(String material, String name, List<String> lore) {
+        ItemStack item = XMaterial.matchXMaterial(material).map(XMaterial::parseItem)
+                .orElseGet(() -> XMaterial.matchXMaterial("STONE").map(XMaterial::parseItem).orElseThrow());
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(ConfigurationManager.color(name).decoration(TextDecoration.ITALIC, false));
+        meta.lore(lore.stream()
+                .map(line -> ConfigurationManager.color(line).decoration(TextDecoration.ITALIC, false))
+                .toList());
+        meta.addItemFlags(ItemFlag.values());
+        item.setItemMeta(meta);
+        return item;
+    }
+}

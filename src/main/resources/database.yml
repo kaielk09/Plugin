@@ -1,0 +1,6 @@
+file: data.db
+queue-size: 5000
+flush-seconds: 30
+snapshot-minutes: 5
+# Newest evidence records loaded into a profile
+max-evidence-loaded: 500

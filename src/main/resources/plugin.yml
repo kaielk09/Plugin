@@ -1,0 +1,15 @@
+name: PlayerCHEATSstats
+version: 1.0.0
+main: pl.code321.playercheatsstats.PlayerCheatsStatsPlugin
+api-version: '1.21'
+author: 321 Code Team
+description: Behaviour analysis and evidence panel for administrators. Never punishes players.
+commands:
+  playercheatsstats:
+    description: Opens the analysis panel of a player
+    usage: /playerCHEATSstats <nick>
+    aliases: [pcs]
+permissions:
+  playercheatsstats.view:
+    description: View player analysis panels
+    default: op

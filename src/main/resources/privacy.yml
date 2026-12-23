@@ -1,0 +1,5 @@
+# Possible linked accounts. Only salted HMAC hashes of IP addresses are stored.
+alt-analysis: true
+evidence-retention-days: 60
+history-retention-days: 60
+ip-retention-days: 30

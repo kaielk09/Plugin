@@ -1,0 +1,8 @@
+# Language of messages and GUI: pl or en
+language: pl
+gui:
+  # 0 disables automatic refreshing of open panels
+  auto-refresh-seconds: 5
+  # Legacy color code used for titles
+  accent-color: '&b'
+  background-material: BLACK_STAINED_GLASS_PANE

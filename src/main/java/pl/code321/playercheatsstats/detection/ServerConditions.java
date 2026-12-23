@@ -1,0 +1,33 @@
+package pl.code321.playercheatsstats.detection;
+
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+
+public class ServerConditions {
+    private final double minTps;
+    private final int maxPing;
+
+    public ServerConditions(double minTps, int maxPing) {
+        this.minTps = minTps;
+        this.maxPing = maxPing;
+    }
+
+    /** 0 means the measurement is unusable; otherwise a multiplier for measurement quality. */
+    public double quality(Player player) {
+        return quality(Bukkit.getTPS()[0], Bukkit.getAverageTickTime(), player.getPing());
+    }
+
+    public double quality(double tps, double mspt, int ping) {
+        if (tps < minTps || mspt > 60 || ping > maxPing) return 0;
+        double quality = 1;
+        if (tps < 19 || mspt > 45) quality *= 0.7;
+        if (ping > 150) quality *= 0.6;
+        else if (ping > 80) quality *= 0.85;
+        return quality;
+    }
+
+    public String describe(Player player) {
+        return String.format(java.util.Locale.ROOT, "ping=%dms tps=%.1f mspt=%.1f",
+                player.getPing(), Bukkit.getTPS()[0], Bukkit.getAverageTickTime());
+    }
+}

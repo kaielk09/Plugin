@@ -1,0 +1,148 @@
+package pl.code321.playercheatsstats.gui;
+
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.plugin.java.JavaPlugin;
+import pl.code321.playercheatsstats.config.ConfigurationManager;
+import pl.code321.playercheatsstats.detection.DetectionEngine;
+import pl.code321.playercheatsstats.model.ProfileData;
+import pl.code321.playercheatsstats.player.PlayerManager;
+import pl.code321.playercheatsstats.report.ReportManager;
+
+import java.util.UUID;
+import java.util.function.Consumer;
+
+public class GuiManager implements Listener {
+    public static final String PERMISSION = "playercheatsstats.view";
+
+    private final JavaPlugin plugin;
+    private final ConfigurationManager config;
+    private final PlayerManager players;
+    private final DetectionEngine engine;
+    private final ReportManager reports;
+    private final PageRenderer renderer;
+
+    public GuiManager(JavaPlugin plugin, ConfigurationManager config, PlayerManager players,
+                      DetectionEngine engine, ReportManager reports) {
+        this.plugin = plugin;
+        this.config = config;
+        this.players = players;
+        this.engine = engine;
+        this.reports = reports;
+        this.renderer = new PageRenderer(this, config);
+        long ticks = config.main().getInt("gui.auto-refresh-seconds", 5) * 20L;
+        if (ticks > 0) {
+            Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+                for (Player viewer : Bukkit.getOnlinePlayers()) {
+                    if (viewer.getOpenInventory().getTopInventory().getHolder(false) instanceof Menu menu) {
+                        refresh(viewer, menu);
+                    }
+                }
+            }, ticks, ticks);
+        }
+    }
+
+    public void open(Player viewer, UUID target) {
+        load(viewer, target, data -> {
+            Menu menu = new Menu(target, data);
+            renderer.render(menu);
+            viewer.openInventory(menu.inventory);
+        });
+    }
+
+    private void load(Player viewer, UUID target, Consumer<ProfileData> then) {
+        engine.flush(target);
+        players.load(target).whenComplete((data, error) -> sync(() -> {
+            if (!viewer.isOnline() || !viewer.hasPermission(PERMISSION)) return;
+            if (error != null || data.isEmpty()) config.send(viewer, "error");
+            else then.accept(data.get());
+        }));
+    }
+
+    private void sync(Runnable task) {
+        if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, task);
+    }
+
+    void refresh(Player viewer, Menu menu) {
+        if (menu.busy) return;
+        menu.busy = true;
+        engine.flush(menu.target);
+        players.load(menu.target).whenComplete((data, error) -> sync(() -> {
+            menu.busy = false;
+            // The viewer may have closed or replaced this panel while the data was loading.
+            if (error != null || data.isEmpty()
+                    || viewer.getOpenInventory().getTopInventory().getHolder(false) != menu) return;
+            menu.data = data.get();
+            renderer.render(menu);
+        }));
+    }
+
+    void show(Menu menu, Menu.View view, boolean remember) {
+        if (remember && view.tab() != menu.view.tab()) {
+            menu.back.push(menu.view);
+            if (menu.back.size() > 20) menu.back.removeLast();
+        }
+        boolean newTitle = view.tab() != menu.view.tab();
+        menu.view = view;
+        renderer.render(menu);
+        if (newTitle) {
+            sync(() -> menu.inventory.getViewers().stream().toList().forEach(v -> {
+                if (v.getOpenInventory().getTopInventory() == menu.inventory) {
+                    v.getOpenInventory().setTitle(renderer.title(menu));
+                }
+            }));
+        }
+    }
+
+    /** Inventory changes are not allowed during a click event, so closing waits one tick. */
+    void close(Menu menu) {
+        sync(() -> menu.inventory.getViewers().stream().toList().forEach(v -> v.closeInventory()));
+    }
+
+    void report(Menu menu) {
+        var viewers = menu.inventory.getViewers().stream().toList();
+        if (viewers.isEmpty() || !(viewers.getFirst() instanceof Player viewer)) return;
+        reports.generate(menu.data).whenComplete((name, error) -> sync(() -> {
+            if (error != null) {
+                plugin.getLogger().log(java.util.logging.Level.WARNING, "Report failed", error);
+                config.send(viewer, "report-failed");
+            } else {
+                config.send(viewer, "report-saved", name);
+                refresh(viewer, menu);
+            }
+        }));
+    }
+
+    public void closeAll() {
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            if (viewer.getOpenInventory().getTopInventory().getHolder(false) instanceof Menu) viewer.closeInventory();
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onClick(InventoryClickEvent event) {
+        if (!(event.getView().getTopInventory().getHolder(false) instanceof Menu menu)) return;
+        event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player viewer)) return;
+        if (!viewer.hasPermission(PERMISSION)) {
+            close(menu);
+            return;
+        }
+        if (event.getClickedInventory() != menu.inventory) return;
+        var action = menu.actions.get(event.getSlot());
+        long now = System.currentTimeMillis();
+        if (action == null || now - menu.lastClick < 150) return;
+        menu.lastClick = now;
+        action.accept(event.getClick());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder(false) instanceof Menu) event.setCancelled(true);
+    }
+}

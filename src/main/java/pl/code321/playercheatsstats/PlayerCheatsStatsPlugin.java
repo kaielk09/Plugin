@@ -1,0 +1,81 @@
+package pl.code321.playercheatsstats;
+
+import org.bukkit.Bukkit;
+import org.bukkit.plugin.java.JavaPlugin;
+import pl.code321.playercheatsstats.alt.AltAccountManager;
+import pl.code321.playercheatsstats.api.ApiManager;
+import pl.code321.playercheatsstats.baseline.BaselineManager;
+import pl.code321.playercheatsstats.command.PcsCommand;
+import pl.code321.playercheatsstats.config.ConfigurationManager;
+import pl.code321.playercheatsstats.database.DatabaseManager;
+import pl.code321.playercheatsstats.detection.DetectionEngine;
+import pl.code321.playercheatsstats.detection.DetectionListener;
+import pl.code321.playercheatsstats.evidence.EvidenceManager;
+import pl.code321.playercheatsstats.gui.GuiManager;
+import pl.code321.playercheatsstats.history.HistoryManager;
+import pl.code321.playercheatsstats.player.PlayerManager;
+import pl.code321.playercheatsstats.report.ReportManager;
+import pl.code321.playercheatsstats.score.SuspicionScoreManager;
+
+import java.io.File;
+import java.sql.SQLException;
+import java.util.logging.Level;
+
+public class PlayerCheatsStatsPlugin extends JavaPlugin {
+    private DatabaseManager database;
+    private DetectionEngine engine;
+    private GuiManager gui;
+
+    @Override
+    public void onEnable() {
+        ConfigurationManager config = new ConfigurationManager(this);
+        try {
+            database = new DatabaseManager(new File(getDataFolder(), config.database().getString("file", "data.db")),
+                    config.database().getInt("queue-size", 5000), getLogger());
+        } catch (SQLException e) {
+            getLogger().log(Level.SEVERE, "Cannot open the database", e);
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        SuspicionScoreManager scores = new SuspicionScoreManager(config.scoreSettings());
+        EvidenceManager evidence = new EvidenceManager(database, scores,
+                config.analytics().getLong("score.evidence-cooldown-seconds", 20) * 1000,
+                config.database().getInt("max-evidence-loaded", 500));
+        HistoryManager history = new HistoryManager();
+        AltAccountManager alts = new AltAccountManager(config.privacy().getBoolean("alt-analysis", true));
+        ReportManager reports = new ReportManager(new File(getDataFolder(), "reports"), config);
+        PlayerManager players = new PlayerManager(database, evidence, history, alts, scores, reports);
+
+        engine = new DetectionEngine(this, config, players, evidence, new BaselineManager(database));
+        gui = new GuiManager(this, config, players, engine, reports);
+        new ApiManager(this, players);
+
+        getServer().getPluginManager().registerEvents(new DetectionListener(engine), this);
+        getServer().getPluginManager().registerEvents(gui, this);
+        PcsCommand command = new PcsCommand(this, config, players, gui);
+        var registered = getCommand("playercheatsstats");
+        registered.setExecutor(command);
+        registered.setTabCompleter(command);
+        Bukkit.getOnlinePlayers().forEach(engine::join);
+
+        Runnable purge = () -> {
+            long now = System.currentTimeMillis();
+            long day = 86_400_000L;
+            long evidenceDays = config.privacy().getLong("evidence-retention-days", 60);
+            long historyDays = config.privacy().getLong("history-retention-days", 60);
+            long ipDays = config.privacy().getLong("ip-retention-days", 30);
+            database.submit(c -> {
+                history.purge(c, now - evidenceDays * day, now - historyDays * day, now - ipDays * day);
+                return null;
+            });
+        };
+        Bukkit.getScheduler().runTaskTimer(this, purge, 100L, 20L * 60 * 60 * 6);
+    }
+
+    @Override
+    public void onDisable() {
+        if (gui != null) gui.closeAll();
+        if (engine != null) engine.shutdown();
+        if (database != null) database.close();
+    }
+}

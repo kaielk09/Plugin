@@ -1,0 +1,128 @@
+package pl.code321.playercheatsstats.detection;
+
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+import pl.code321.playercheatsstats.baseline.BaselineManager;
+import pl.code321.playercheatsstats.config.ConfigurationManager;
+import pl.code321.playercheatsstats.evidence.EvidenceManager;
+import pl.code321.playercheatsstats.model.AnomalyType;
+import pl.code321.playercheatsstats.model.Category;
+import pl.code321.playercheatsstats.player.PlayerManager;
+
+import java.util.*;
+
+public class DetectionEngine {
+    private final ConfigurationManager config;
+    private final PlayerManager players;
+    private final EvidenceManager evidence;
+    private final ServerConditions conditions;
+    private final Map<UUID, PlayerState> states = new HashMap<>();
+
+    private final MovementAnalyzer movement;
+    private final CombatAnalyzer combat;
+    private final AimAnalyzer aim;
+    private final InteractionAnalyzer interaction;
+    private final MiningAnalyzer mining;
+    private final BehaviorAnalyzer behavior;
+
+    public DetectionEngine(JavaPlugin plugin, ConfigurationManager config, PlayerManager players,
+                           EvidenceManager evidence, BaselineManager baselines) {
+        this.config = config;
+        this.players = players;
+        this.evidence = evidence;
+        this.conditions = new ServerConditions(config.analytics().getDouble("conditions.min-tps", 17),
+                config.analytics().getInt("conditions.max-ping", 300));
+        movement = new MovementAnalyzer(this, config);
+        combat = new CombatAnalyzer(this, config);
+        aim = new AimAnalyzer(this);
+        interaction = new InteractionAnalyzer(this, config);
+        mining = new MiningAnalyzer(this);
+        behavior = new BehaviorAnalyzer(plugin, this, config, baselines);
+
+        long flushTicks = Math.max(5, config.database().getInt("flush-seconds", 30)) * 20L;
+        long snapshotTicks = Math.max(1, config.database().getInt("snapshot-minutes", 5)) * 1200L;
+        var scheduler = Bukkit.getScheduler();
+        scheduler.runTaskTimer(plugin, () -> states.values().forEach(this::flush), flushTicks, flushTicks);
+        scheduler.runTaskTimer(plugin, () -> states.keySet().forEach(players::snapshot), snapshotTicks, snapshotTicks);
+        scheduler.runTaskTimer(plugin, () -> {
+            for (PlayerState state : states.values()) {
+                Player player = Bukkit.getPlayer(state.uuid);
+                if (player != null) behavior.minute(player, state);
+            }
+            evidence.cleanupCooldowns(System.currentTimeMillis());
+        }, 1200L, 1200L);
+    }
+
+    public void join(Player player) {
+        long now = System.currentTimeMillis();
+        var address = player.getAddress();
+        String ip = address == null || address.getAddress() == null ? null : address.getAddress().getHostAddress();
+        PlayerState state = new PlayerState(player.getUniqueId(),
+                players.join(player.getUniqueId(), player.getName(), ip, now), now);
+        state.grace(5000);
+        states.put(player.getUniqueId(), state);
+    }
+
+    public void quit(UUID uuid) {
+        PlayerState state = states.remove(uuid);
+        if (state == null) return;
+        flush(state);
+        players.snapshot(uuid);
+    }
+
+    public void shutdown() {
+        new ArrayList<>(states.keySet()).forEach(this::quit);
+    }
+
+    public void flush(UUID uuid) {
+        PlayerState state = states.get(uuid);
+        if (state != null) flush(state);
+    }
+
+    private void flush(PlayerState state) {
+        long now = System.currentTimeMillis();
+        Map<Category, Long> observed = new EnumMap<>(Category.class);
+        observed.putAll(state.observed);
+        players.flush(state.uuid, state.session, observed, now - state.lastFlush, now);
+        state.observed.clear();
+        state.lastFlush = now;
+    }
+
+    PlayerState state(Player player) {
+        return states.get(player.getUniqueId());
+    }
+
+    boolean enabled(Category category) {
+        return config.module(category);
+    }
+
+    void flag(Player player, PlayerState state, AnomalyType type, String details) {
+        if (!enabled(type.category())) return;
+        double factor = conditions.quality(player);
+        if (factor <= 0) return;
+        state.minuteDirty = true;
+        evidence.record(player.getUniqueId(), type, type.quality() * factor,
+                details + "; " + conditions.describe(player), System.currentTimeMillis());
+    }
+
+    public MovementAnalyzer movement() {
+        return movement;
+    }
+
+    public CombatAnalyzer combat() {
+        return combat;
+    }
+
+    public AimAnalyzer aim() {
+        return aim;
+    }
+
+    public InteractionAnalyzer interaction() {
+        return interaction;
+    }
+
+    public MiningAnalyzer mining() {
+        return mining;
+    }
+}
