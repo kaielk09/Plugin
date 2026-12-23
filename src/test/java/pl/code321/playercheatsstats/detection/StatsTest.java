@@ -28,9 +28,8 @@ class StatsTest {
 
     @Test
     void pitchOnlyChangesAreNotLostByTheRotationModel() {
-        float from = -20.0f;
-        float to = 18.0f;
-        assertEquals(38.0f, to - from, 0.0001f);
+        assertEquals(38.0f, Stats.pitchDelta(-20.0f, 18.0f), 0.0001f);
+        assertEquals(-25.0f, Stats.pitchDelta(30.0f, 5.0f), 0.0001f);
     }
 
     @Test
