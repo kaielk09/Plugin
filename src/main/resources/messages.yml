@@ -12,6 +12,7 @@ pl:
   category: {MOVEMENT: 'Ruch', COMBAT: 'Walka', AIM: 'Celowanie', INTERACTION: 'Interakcje', MINING: 'Wydobycie', BEHAVIOR: 'Zachowanie'}
   anomaly:
     SPEED_SUSTAINED: 'Długotrwale zbyt wysoka prędkość'
+    COBWEB_SPEED: 'Nienaturalna prędkość w pajęczynie'
     HOVER: 'Zawisanie w powietrzu'
     IMPOSSIBLE_ASCENT: 'Wznoszenie bez podparcia'
     HIGH_ATTACK_RATE: 'Bardzo wysoka częstotliwość ataków'
@@ -138,6 +139,7 @@ en:
   category: {MOVEMENT: 'Movement', COMBAT: 'Combat', AIM: 'Aim', INTERACTION: 'Interaction', MINING: 'Mining', BEHAVIOR: 'Behavior'}
   anomaly:
     SPEED_SUSTAINED: 'Sustained excessive speed'
+    COBWEB_SPEED: 'Abnormal speed inside cobweb'
     HOVER: 'Hovering in the air'
     IMPOSSIBLE_ASCENT: 'Rising without support'
     HIGH_ATTACK_RATE: 'Very high attack rate'
