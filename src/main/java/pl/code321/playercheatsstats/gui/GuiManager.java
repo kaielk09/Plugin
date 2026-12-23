@@ -8,9 +8,12 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.plugin.java.JavaPlugin;
+import pl.code321.playercheatsstats.ai.AIAnalyzer;
 import pl.code321.playercheatsstats.config.ConfigurationManager;
 import pl.code321.playercheatsstats.detection.DetectionEngine;
+import pl.code321.playercheatsstats.model.Evidence;
 import pl.code321.playercheatsstats.model.ProfileData;
+import pl.code321.playercheatsstats.replay.ReplayManager;
 import pl.code321.playercheatsstats.player.PlayerManager;
 import pl.code321.playercheatsstats.report.ReportManager;
 
@@ -27,17 +30,20 @@ public class GuiManager implements Listener {
     private final PlayerManager players;
     private final DetectionEngine engine;
     private final ReportManager reports;
+    private final ReplayManager replays;
+    private final AIAnalyzer ai = new AIAnalyzer();
     private final PageRenderer renderer;
     /** Prevents several admins opening the same profile from flushing it repeatedly in one second. */
     private final Map<UUID, Long> lastRefreshFlush = new HashMap<>();
 
     public GuiManager(JavaPlugin plugin, ConfigurationManager config, PlayerManager players,
-                      DetectionEngine engine, ReportManager reports) {
+                      DetectionEngine engine, ReportManager reports, ReplayManager replays) {
         this.plugin = plugin;
         this.config = config;
         this.players = players;
         this.engine = engine;
         this.reports = reports;
+        this.replays = replays;
         this.renderer = new PageRenderer(this, config);
         int refreshSeconds = config.main().getInt("gui.auto-refresh-seconds", 2);
         long ticks = refreshSeconds <= 0 ? 0 : Math.max(1, Math.min(60, refreshSeconds)) * 20L;
@@ -119,6 +125,39 @@ public class GuiManager implements Listener {
     /** Inventory changes are not allowed during a click event, so closing waits one tick. */
     void close(Menu menu) {
         sync(() -> menu.inventory.getViewers().stream().toList().forEach(v -> v.closeInventory()));
+    }
+
+    void analyze(Menu menu, Evidence evidence) {
+        var viewers = menu.inventory.getViewers().stream()
+                .filter(Player.class::isInstance).map(Player.class::cast).toList();
+        if (viewers.isEmpty()) return;
+        Player viewer = viewers.getFirst();
+        if (!viewer.isOnline() || !viewer.hasPermission(PERMISSION)) return;
+        viewer.sendMessage("§6[PCS AI] §fAnalizuję klip powiązany z wykryciem " + evidence.type() + "...");
+        replays.loadNearestClip(evidence.uuid(), evidence.time()).whenComplete((clip, error) -> sync(() -> {
+            if (!viewer.isOnline() || !viewer.hasPermission(PERMISSION)) return;
+            if (error != null) {
+                plugin.getLogger().log(java.util.logging.Level.WARNING, "PCS AI replay analysis failed", error);
+                viewer.sendMessage("§c[PCS AI] Nie udało się odczytać klipu.");
+                return;
+            }
+            if (clip == null || clip.isEmpty()) {
+                viewer.sendMessage("§e[PCS AI] Nie znaleziono klipu powiązanego z tym wykryciem.");
+                viewer.sendMessage("§7Replay musi być włączony i mieć zapisany klip dla tego wykrycia.");
+                return;
+            }
+            var replay = clip.get();
+            AIAnalyzer.Analysis analysis = ai.analyzeReplay(replay);
+            viewer.sendMessage("§6[PCS AI] §fKlip: §e" + replay.detectionType()
+                    + " §7| próbki ruchu: " + replay.frames().size()
+                    + " | zdarzenia: " + analysis.eventsAnalyzed());
+            for (AIAnalyzer.Finding finding : analysis.findings()) {
+                viewer.sendMessage("§b" + finding.patternId() + " §7— " + finding.status()
+                        + " §f(" + finding.signalStrength() + "/100)");
+                for (String reason : finding.reasons()) viewer.sendMessage("§8• " + reason);
+            }
+            viewer.sendMessage("§cPCS AI ocenia sygnały, nie wydaje automatycznych banów i nie dowodzi używania cheata.");
+        }));
     }
 
     void report(Menu menu) {

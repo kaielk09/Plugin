@@ -51,7 +51,7 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
 
         replays = new ReplayManager(this);
         engine = new DetectionEngine(this, config, players, evidence, new BaselineManager(database), replays);
-        gui = new GuiManager(this, config, players, engine, reports);
+        gui = new GuiManager(this, config, players, engine, reports, replays);
         new ApiManager(this, players);
 
         getServer().getPluginManager().registerEvents(new DetectionListener(engine), this);

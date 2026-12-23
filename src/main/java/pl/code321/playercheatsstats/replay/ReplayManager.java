@@ -1,5 +1,6 @@
 package pl.code321.playercheatsstats.replay;
 
+import pl.code321.playercheatsstats.ai.AIAnalyzer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -54,6 +55,7 @@ public final class ReplayManager {
     private final long retentionMillis;
     private final Path directory;
     private final Map<UUID, Deque<Frame>> history = new HashMap<>();
+    private final Map<UUID, Deque<AIAnalyzer.Event>> aiEvents = new HashMap<>();
     private final Map<UUID, Long> lastCapture = new HashMap<>();
     private final Map<UUID, List<Pending>> pending = new HashMap<>();
     private final ThreadPoolExecutor writer;
@@ -109,6 +111,16 @@ public final class ReplayManager {
         }
     }
 
+    /** Records compact server events in a bounded per-player buffer for later clip analysis. */
+    public void recordAiEvent(UUID player, AIAnalyzer.EventType type, long timestamp) {
+        if (!enabled || player == null || type == null) return;
+        Deque<AIAnalyzer.Event> events = aiEvents.computeIfAbsent(player, ignored -> new ArrayDeque<>());
+        events.addLast(new AIAnalyzer.Event(timestamp, type));
+        while (events.size() > AIAnalyzer.MAX_EVENTS) events.removeFirst();
+        while (!events.isEmpty() && timestamp - events.peekFirst().timestampMillis()
+                > AIAnalyzer.ANALYSIS_WINDOW_MS + postRollMillis) events.removeFirst();
+    }
+
     /**
      * Starts a short capture around an accepted detection. Multiple detections for
      * the same player within the configured grouping window share one dormant clip.
@@ -145,10 +157,14 @@ public final class ReplayManager {
 
         String filename = uuid + "-" + capture.eventTime() + "-" + capture.type() + ".pcr";
         Path target = directory.resolve(filename);
-        submitWriteTask(() -> writeClip(target, capture, snapshot));
+        Deque<AIAnalyzer.Event> eventSource = aiEvents.get(uuid);
+        List<AIAnalyzer.Event> eventSnapshot = eventSource == null ? List.of() : eventSource.stream()
+                .filter(event -> event.timestampMillis() >= from && event.timestampMillis() <= to).toList();
+        submitWriteTask(() -> writeClip(target, capture, snapshot, eventSnapshot));
     }
 
-    private void writeClip(Path target, Pending capture, List<Frame> frames) {
+    private void writeClip(Path target, Pending capture, List<Frame> frames,
+                           List<AIAnalyzer.Event> aiEvents) {
         try {
             Files.createDirectories(directory);
             try (var file = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
@@ -175,6 +191,12 @@ public final class ReplayManager {
                     out.writeDouble(frame.vy());
                     out.writeDouble(frame.vz());
                     out.writeBoolean(frame.onGround());
+                }
+                out.writeInt(Math.min(aiEvents.size(), AIAnalyzer.MAX_EVENTS));
+                for (int i = Math.max(0, aiEvents.size() - AIAnalyzer.MAX_EVENTS); i < aiEvents.size(); i++) {
+                    AIAnalyzer.Event event = aiEvents.get(i);
+                    out.writeLong(event.timestampMillis());
+                    out.writeByte(event.type().ordinal());
                 }
             }
             trimStorage();
@@ -302,6 +324,7 @@ public final class ReplayManager {
         List<Pending> captures = new ArrayList<>(pending.getOrDefault(uuid, List.of()));
         for (Pending capture : captures) finishCapture(uuid, capture);
         history.remove(uuid);
+        aiEvents.remove(uuid);
         lastCapture.remove(uuid);
     }
 
@@ -316,6 +339,7 @@ public final class ReplayManager {
             Thread.currentThread().interrupt();
         }
         history.clear();
+        aiEvents.clear();
         pending.clear();
         lastCapture.clear();
     }

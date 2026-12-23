@@ -1,5 +1,7 @@
 package pl.code321.playercheatsstats.ai;
 
+import pl.code321.playercheatsstats.replay.ReplayClip;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -91,6 +93,52 @@ public final class AIAnalyzer {
         }
 
         return new Analysis(events.size(), List.of(analyzeAutoTotem(events)), truncated);
+    }
+
+    /** Analyze the exact selected clip. Movement is descriptive telemetry, not a verdict. */
+    public Analysis analyzeReplay(ReplayClip clip) {
+        Objects.requireNonNull(clip, "clip");
+        List<Finding> findings = new ArrayList<>();
+        int eventCount = 0;
+        boolean truncated = false;
+        if (!clip.aiEvents().isEmpty()) {
+            Analysis eventAnalysis = analyze(clip.aiEvents(), clip.eventTime() + 30_000L);
+            findings.addAll(eventAnalysis.findings());
+            eventCount = eventAnalysis.eventsAnalyzed();
+            truncated = eventAnalysis.truncated();
+        } else {
+            findings.add(new Finding("EVENT_COVERAGE", PatternStatus.INSUFFICIENT_DATA, 0, 0,
+                    List.of("Klip nie zawiera zarejestrowanych zdarzeń ekwipunku i walki.",
+                            "Nie można na jego podstawie ocenić AutoTotem ani innych wzorców zdarzeń.")));
+        }
+        if (!clip.frames().isEmpty()) {
+            double maxHorizontal = 0.0, sumHorizontal = 0.0, maxVertical = 0.0;
+            int valid = 0, worldChanges = 0;
+            java.util.UUID previousWorld = null;
+            for (var frame : clip.frames()) {
+                double horizontal = Math.hypot(frame.velocityX(), frame.velocityZ());
+                if (!Double.isFinite(horizontal) || !Double.isFinite(frame.velocityY())) continue;
+                maxHorizontal = Math.max(maxHorizontal, horizontal);
+                maxVertical = Math.max(maxVertical, Math.abs(frame.velocityY()));
+                sumHorizontal += horizontal;
+                valid++;
+                if (previousWorld != null && !previousWorld.equals(frame.world())) worldChanges++;
+                previousWorld = frame.world();
+            }
+            long duration = Math.max(0L, clip.frames().getLast().time() - clip.frames().getFirst().time());
+            double average = valid == 0 ? 0.0 : sumHorizontal / valid;
+            findings.add(new Finding("MOVEMENT_TELEMETRY", PatternStatus.NO_PATTERN, 0, valid,
+                    List.of("Próbki ruchu: " + valid + "/" + clip.frames().size() + "; czas klipu: " + duration + " ms.",
+                            String.format(java.util.Locale.ROOT,
+                                    "Prędkość pozioma: średnia %.3f, maksymalna %.3f; maksymalna |Y| %.3f.",
+                                    average, maxHorizontal, maxVertical),
+                            "Zmiany świata w klipie: " + worldChanges + ".",
+                            "To opis zarejestrowanego ruchu, nie samodzielny werdykt o cheacie.")));
+        } else {
+            findings.add(new Finding("MOVEMENT_TELEMETRY", PatternStatus.INSUFFICIENT_DATA, 0, 0,
+                    List.of("Klip nie zawiera próbek ruchu.")));
+        }
+        return new Analysis(eventCount, findings, truncated);
     }
 
     private Finding analyzeAutoTotem(List<Event> events) {

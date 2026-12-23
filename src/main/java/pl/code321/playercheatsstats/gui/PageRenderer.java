@@ -327,13 +327,13 @@ class PageRenderer {
                 List.of(t("open-category")));
         menu.actions.put(24, click -> gui.show(menu, Menu.View.of(Tab.of(e.category())), true));
 
-        // These actions are deliberately placeholders until the Replay Viewer and PCS AI are implemented.
+        // Replay Viewer remains a placeholder; PCS AI now analyzes the exact linked clip.
         button(menu, 30, "SPYGLASS", accent() + "&l" + t("replay-open"),
                 List.of(t("replay-description"), t("replay-pending")),
                 click -> notifyViewer(menu, "replay-pending"));
         button(menu, 32, "PAPER", "&6&l" + t("ai-open"),
-                List.of(t("ai-description"), t("ai-pending")),
-                click -> notifyViewer(menu, "ai-pending"));
+                List.of(t("ai-description"), "&7Analiza lokalna Java; bez GPU i zewnętrznego API."),
+                click -> gui.analyze(menu, e));
     }
 
     private void notifyViewer(Menu menu, String key) {

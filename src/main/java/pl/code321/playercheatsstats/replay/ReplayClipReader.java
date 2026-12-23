@@ -1,5 +1,6 @@
 package pl.code321.playercheatsstats.replay;
 
+import pl.code321.playercheatsstats.ai.AIAnalyzer;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -17,7 +18,7 @@ import java.util.zip.GZIPInputStream;
  */
 public final class ReplayClipReader {
     static final int MAGIC = 0x50435352; // PCSR
-    static final int FORMAT_VERSION = 1;
+    static final int FORMAT_VERSION = 2;
     private static final int MAX_FRAMES = 10_000;
 
     private final Path replayDirectory;
@@ -38,7 +39,7 @@ public final class ReplayClipReader {
              var in = new DataInputStream(gzip)) {
             if (in.readInt() != MAGIC) throw new IOException("Invalid replay signature.");
             int version = in.readInt();
-            if (version != FORMAT_VERSION) throw new IOException("Unsupported replay version: " + version);
+            if (version < 1 || version > FORMAT_VERSION) throw new IOException("Unsupported replay version: " + version);
 
             UUID player = new UUID(in.readLong(), in.readLong());
             long eventTime = in.readLong();
@@ -65,7 +66,21 @@ public final class ReplayClipReader {
                 }
                 frames.add(new ReplayFrame(time, world, x, y, z, yaw, pitch, vx, vy, vz, onGround));
             }
-            return new ReplayClip(player, eventTime, type, context, frames);
+            List<AIAnalyzer.Event> aiEvents = new ArrayList<>();
+            if (version >= 2) {
+                int eventCount = in.readInt();
+                if (eventCount < 0 || eventCount > AIAnalyzer.MAX_EVENTS) {
+                    throw new IOException("Invalid replay AI event count.");
+                }
+                AIAnalyzer.EventType[] types = AIAnalyzer.EventType.values();
+                for (int i = 0; i < eventCount; i++) {
+                    long timestamp = in.readLong();
+                    int typeId = in.readUnsignedByte();
+                    if (typeId >= types.length) throw new IOException("Invalid replay AI event type.");
+                    aiEvents.add(new AIAnalyzer.Event(timestamp, types[typeId]));
+                }
+            }
+            return new ReplayClip(player, eventTime, type, context, frames, aiEvents);
         }
     }
 

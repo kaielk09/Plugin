@@ -4,6 +4,7 @@ import com.cryptomorin.xseries.XAttribute;
 import org.bukkit.block.Block;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import pl.code321.playercheatsstats.ai.AIAnalyzer;
 import pl.code321.playercheatsstats.config.ConfigurationManager;
 import pl.code321.playercheatsstats.model.AnomalyType;
 import pl.code321.playercheatsstats.model.Category;
@@ -111,6 +112,7 @@ public class InteractionAnalyzer {
         if (state == null || !engine.enabled(Category.COMBAT)) return;
         state.observe(Category.COMBAT);
         long now = System.currentTimeMillis();
+        engine.recordAiEvent(player, AIAnalyzer.EventType.TOTEM_POP, now);
         state.lastTotemPopAt = now;
         state.totemPops.addLast(now);
         PlayerState.trim(state.totemPops, now, 30_000);
@@ -130,6 +132,7 @@ public class InteractionAnalyzer {
         if (state == null || !engine.enabled(Category.COMBAT)
                 || itemMovedToOffhand != Material.TOTEM_OF_UNDYING) return;
         long now = System.currentTimeMillis();
+        engine.recordAiEvent(player, AIAnalyzer.EventType.OFFHAND_TOTEM_REPLACED, now);
         if (!isFastTotemReplacement(now, state.lastTotemPopAt, totemReplaceWindowMs)) return;
 
         long elapsed = now - state.lastTotemPopAt;

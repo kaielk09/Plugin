@@ -1,5 +1,6 @@
 package pl.code321.playercheatsstats.detection;
 
+import pl.code321.playercheatsstats.ai.AIAnalyzer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
@@ -136,6 +137,7 @@ public class DetectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSwapHands(PlayerSwapHandItemsEvent event) {
+        engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.MANUAL_OFFHAND_SWAP, System.currentTimeMillis());
         engine.interaction().totemSwap(event.getPlayer(), event.getOffHandItem().getType());
     }
 
@@ -163,9 +165,11 @@ public class DetectionListener implements Listener {
     public void onInventoryClick(InventoryClickEvent event) {
         if (event.getWhoClicked() instanceof Player player) {
             engine.interaction().inventoryClick(player);
-            if (event.getClick() == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND
-                    && event.getCurrentItem() != null) {
-                engine.interaction().totemSwap(player, event.getCurrentItem().getType());
+            if (event.getClick() == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND) {
+                engine.recordAiEvent(player, AIAnalyzer.EventType.MANUAL_OFFHAND_SWAP, System.currentTimeMillis());
+                if (event.getCurrentItem() != null) {
+                    engine.interaction().totemSwap(player, event.getCurrentItem().getType());
+                }
             }
         }
     }

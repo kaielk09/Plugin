@@ -3,6 +3,7 @@ package pl.code321.playercheatsstats.detection;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
+import pl.code321.playercheatsstats.ai.AIAnalyzer;
 import pl.code321.playercheatsstats.baseline.BaselineManager;
 import pl.code321.playercheatsstats.config.ConfigurationManager;
 import pl.code321.playercheatsstats.evidence.EvidenceManager;
@@ -122,6 +123,10 @@ public class DetectionEngine {
                     Bukkit.getScheduler().runTask(plugin,
                             () -> replays.capture(playerId, type.name(), replayContext, detectedAt));
                 });
+    }
+
+    public void recordAiEvent(Player player, AIAnalyzer.EventType type, long timestamp) {
+        if (player != null) replays.recordAiEvent(player.getUniqueId(), type, timestamp);
     }
 
     public MovementAnalyzer movement() {
