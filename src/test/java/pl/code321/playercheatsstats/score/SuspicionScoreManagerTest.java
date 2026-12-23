@@ -1,0 +1,41 @@
+package pl.code321.playercheatsstats.score;
+
+import org.junit.jupiter.api.Test;
+import pl.code321.playercheatsstats.model.AnomalyType;
+import pl.code321.playercheatsstats.model.Category;
+import pl.code321.playercheatsstats.model.Evidence;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class SuspicionScoreManagerTest {
+    private final SuspicionScoreManager manager =
+            new SuspicionScoreManager(new ScoreSettings(7, 3, 0.75, 300));
+
+    @Test
+    void noEvidenceMeansZeroSuspicionAndConfidenceGrowsWithObservations() {
+        var score = manager.calculate(List.of(), Map.of(Category.MOVEMENT, 300L), 1_000_000L);
+        assertEquals(0, score.score());
+        assertTrue(score.confidence() > 0);
+    }
+
+    @Test
+    void oneObservationCannotCreateCriticalScore() {
+        var evidence = new Evidence(1, UUID.randomUUID(), 1_000_000L,
+                AnomalyType.HOVER, 0.75, 0.8, "test", 0);
+        var score = manager.calculate(List.of(evidence), Map.of(Category.MOVEMENT, 1L), 1_000_000L);
+        assertTrue(score.score() < 80);
+    }
+
+    @Test
+    void oldEvidenceDecays() {
+        var evidence = new Evidence(1, UUID.randomUUID(), 1_000_000L,
+                AnomalyType.HOVER, 0.75, 0.8, "test", 0);
+        int recent = manager.categoryScore(List.of(evidence), 1_000_000L);
+        int old = manager.categoryScore(List.of(evidence), 1_000_000L + 28L * 86_400_000L);
+        assertTrue(old < recent);
+    }
+}
