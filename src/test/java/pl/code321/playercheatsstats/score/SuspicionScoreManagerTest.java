@@ -51,6 +51,15 @@ class SuspicionScoreManagerTest {
     }
 
     @Test
+    void twoFiftyPercentCategoriesDoNotAddUpToOneHundred() {
+        var combined = SuspicionScoreManager.combineOverall(List.of(
+                new pl.code321.playercheatsstats.model.CategoryScore(Category.COMBAT, 50, 80, 10, 2),
+                new pl.code321.playercheatsstats.model.CategoryScore(Category.MOVEMENT, 50, 80, 10, 2)));
+        assertEquals(59, combined);
+        assertTrue(combined < 100);
+    }
+
+    @Test
     void oldEvidenceDecays() {
         var evidence = new Evidence(1, UUID.randomUUID(), 1_000_000L,
                 AnomalyType.HOVER, 0.75, 0.8, "test", 0);
