@@ -15,6 +15,8 @@ import pl.code321.playercheatsstats.player.PlayerManager;
 import pl.code321.playercheatsstats.report.ReportManager;
 
 import java.util.UUID;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
 public class GuiManager implements Listener {
@@ -26,6 +28,8 @@ public class GuiManager implements Listener {
     private final DetectionEngine engine;
     private final ReportManager reports;
     private final PageRenderer renderer;
+    /** Prevents several admins opening the same profile from flushing it repeatedly in one second. */
+    private final Map<UUID, Long> lastRefreshFlush = new HashMap<>();
 
     public GuiManager(JavaPlugin plugin, ConfigurationManager config, PlayerManager players,
                       DetectionEngine engine, ReportManager reports) {
@@ -36,7 +40,7 @@ public class GuiManager implements Listener {
         this.reports = reports;
         this.renderer = new PageRenderer(this, config);
         int refreshSeconds = config.main().getInt("gui.auto-refresh-seconds", 2);
-        long ticks = refreshSeconds <= 0 ? 0 : Math.min(2, refreshSeconds) * 20L;
+        long ticks = refreshSeconds <= 0 ? 0 : Math.max(1, Math.min(60, refreshSeconds)) * 20L;
         if (ticks > 0) {
             Bukkit.getScheduler().runTaskTimer(plugin, () -> {
                 for (Player viewer : Bukkit.getOnlinePlayers()) {
@@ -57,12 +61,24 @@ public class GuiManager implements Listener {
     }
 
     private void load(Player viewer, UUID target, Consumer<ProfileData> then) {
-        engine.flush(target);
+        flushForRefresh(target);
         players.load(target).whenComplete((data, error) -> sync(() -> {
             if (!viewer.isOnline() || !viewer.hasPermission(PERMISSION)) return;
             if (error != null || data.isEmpty()) config.send(viewer, "error");
             else then.accept(data.get());
         }));
+    }
+
+    private void flushForRefresh(UUID target) {
+        long now = System.currentTimeMillis();
+        Long last = lastRefreshFlush.get(target);
+        if (last == null || now - last >= 1000L) {
+            lastRefreshFlush.put(target, now);
+            engine.flush(target);
+        }
+        if (lastRefreshFlush.size() > 2048) {
+            lastRefreshFlush.entrySet().removeIf(entry -> now - entry.getValue() > 60_000L);
+        }
     }
 
     private void sync(Runnable task) {
@@ -72,7 +88,7 @@ public class GuiManager implements Listener {
     void refresh(Player viewer, Menu menu) {
         if (menu.busy) return;
         menu.busy = true;
-        engine.flush(menu.target);
+        flushForRefresh(menu.target);
         players.load(menu.target).whenComplete((data, error) -> sync(() -> {
             menu.busy = false;
             // The viewer may have closed or replaced this panel while the data was loading.
@@ -125,6 +141,7 @@ public class GuiManager implements Listener {
     }
 
     public void closeAll() {
+        lastRefreshFlush.clear();
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             if (viewer.getOpenInventory().getTopInventory().getHolder(false) instanceof Menu) viewer.closeInventory();
         }
