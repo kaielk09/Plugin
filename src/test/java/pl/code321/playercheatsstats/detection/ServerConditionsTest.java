@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ServerConditionsTest {
     private final ServerConditions conditions = new ServerConditions(17, 300);
+    private final ServerConditions stricter = new ServerConditions(17, 300, 45);
 
     @Test
     void rejectsLagAndExcessivePingMeasurements() {
@@ -18,6 +19,12 @@ class ServerConditionsTest {
     void reducesQualityInsteadOfRejectingModeratePingAndLoad() {
         assertTrue(conditions.quality(18, 46, 100) > 0);
         assertTrue(conditions.quality(18, 46, 100) < 1);
+    }
+
+    @Test
+    void usesConfiguredMsptLimitInsteadOfHardcodedLimit() {
+        assertEquals(0, stricter.quality(20, 46, 40));
+        assertTrue(stricter.quality(20, 30, 40) > 0);
     }
 
     @Test
