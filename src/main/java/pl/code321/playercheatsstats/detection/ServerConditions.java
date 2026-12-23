@@ -5,11 +5,17 @@ import org.bukkit.entity.Player;
 
 public class ServerConditions {
     private final double minTps;
-    private final int maxPing;\n    private final double maxMspt;
+    private final int maxPing;
+    private final double maxMspt;
 
     public ServerConditions(double minTps, int maxPing) {
+        this(minTps, maxPing, 60.0);
+    }
+
+    public ServerConditions(double minTps, int maxPing, double maxMspt) {
         this.minTps = Math.max(1.0, Math.min(20.0, minTps));
         this.maxPing = Math.max(50, maxPing);
+        this.maxMspt = Math.max(20.0, Math.min(200.0, maxMspt));
     }
 
     /** 0 means the measurement is unusable; otherwise a multiplier for measurement quality. */
