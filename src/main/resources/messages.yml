@@ -71,7 +71,10 @@ pl:
     time: '&7Czas: &f{0}'
     category: '&7Kategoria: &f{0}'
     severity: '&7Istotność: &f{0}%'
-    quality: '&7Pewność pomiaru: &f{0}%'
+    quality: '&7Jakość pomiaru: &f{0}%'
+    detection-confidence: '&7Pewność sygnału: &f{0}% &8({1})'
+    confidence-is-signal: '&8To ocena sygnału, nie dowód winy'
+    confidence-band: {CONFIRMED_SIGNAL: 'jednoznaczny sygnał', VERY_HIGH: 'bardzo wysoka', HIGH: 'wysoka', MEDIUM: 'umiarkowana', LOW: 'niska', VERY_LOW: 'bardzo niska'}
     context: '&7Kontekst: &f{0}'
     impact: '&7Wpływ na CSS przy zapisie: &f+{0}'
     current-impact: '&7Obecny wpływ na CSS: &f+{0}'
@@ -204,6 +207,9 @@ en:
     category: '&7Category: &f{0}'
     severity: '&7Severity: &f{0}%'
     quality: '&7Measurement quality: &f{0}%'
+    detection-confidence: '&7Signal confidence: &f{0}% &8({1})'
+    confidence-is-signal: '&8Signal strength, not proof of cheating'
+    confidence-band: {CONFIRMED_SIGNAL: 'clear signal', VERY_HIGH: 'very high', HIGH: 'high', MEDIUM: 'moderate', LOW: 'low', VERY_LOW: 'very low'}
     context: '&7Context: &f{0}'
     impact: '&7CSS impact when recorded: &f+{0}'
     current-impact: '&7Current CSS impact: &f+{0}'
