@@ -32,7 +32,8 @@ public class DetectionEngine {
         this.players = players;
         this.evidence = evidence;
         this.conditions = new ServerConditions(config.analytics().getDouble("conditions.min-tps", 17),
-                config.analytics().getInt("conditions.max-ping", 300));
+                config.analytics().getInt("conditions.max-ping", 300),
+                config.threshold("max-mspt-for-analysis", 60));
         movement = new MovementAnalyzer(this, config);
         combat = new CombatAnalyzer(this, config);
         aim = new AimAnalyzer(this);
