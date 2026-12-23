@@ -1,14 +1,16 @@
-name: Build PlayerCHEATSstats JAR
+name: Build and publish PlayerCHEATSstats JAR
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'dist/**'
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -16,21 +18,61 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: gradle
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-      - name: Test and create JAR (keep existing project files)
+
+      - name: Run tests and build shaded JAR
         run: gradle --no-daemon test shadowJar
-      - name: Upload plugin JAR
+
+      - name: Prepare JAR for repository
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          JAR_PATH="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-plain.jar' -print -quit)"
+          if [ -z "$JAR_PATH" ]; then
+            echo "ERROR: shadowJar did not produce a plugin JAR in build/libs"
+            find build/libs -maxdepth 1 -type f -print || true
+            exit 1
+          fi
+          cp "$JAR_PATH" dist/PlayerCHEATSstats.jar
+          test -s dist/PlayerCHEATSstats.jar
+          echo "Prepared: dist/PlayerCHEATSstats.jar"
+          ls -lh dist/PlayerCHEATSstats.jar
+
+      - name: Commit JAR to main branch
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/PlayerCHEATSstats.jar
+          if git diff --cached --quiet; then
+            echo "The repository JAR is already up to date."
+          else
+            git commit -m "Build: update PlayerCHEATSstats.jar"
+            git push origin HEAD:main
+          fi
+
+      - name: Upload JAR as workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: PlayerCHEATSstats
-          path: build/libs/*.jar
+          path: |
+            build/libs/*.jar
+            dist/PlayerCHEATSstats.jar
           if-no-files-found: error
