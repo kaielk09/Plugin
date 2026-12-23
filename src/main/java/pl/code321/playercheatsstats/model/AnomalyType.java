@@ -4,6 +4,7 @@ import static pl.code321.playercheatsstats.model.Category.*;
 
 public enum AnomalyType {
     SPEED_SUSTAINED(MOVEMENT, 0.60, 0.75),
+    COBWEB_SPEED(MOVEMENT, 0.90, 0.90),
     HOVER(MOVEMENT, 0.75, 0.80),
     IMPOSSIBLE_ASCENT(MOVEMENT, 0.70, 0.75),
     HIGH_ATTACK_RATE(COMBAT, 0.45, 0.70),
@@ -33,15 +34,7 @@ public enum AnomalyType {
         this.quality = quality;
     }
 
-    public Category category() {
-        return category;
-    }
-
-    public double severity() {
-        return severity;
-    }
-
-    public double quality() {
-        return quality;
-    }
+    public Category category() { return category; }
+    public double severity() { return severity; }
+    public double quality() { return quality; }
 }
