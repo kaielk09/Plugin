@@ -12,6 +12,8 @@ import java.util.Locale;
 public class InteractionAnalyzer {
     private final DetectionEngine engine;
     private final int maxPlaces;
+    private final int maxCrystalUses;
+    private final int maxAnchorUses;
 
     InteractionAnalyzer(DetectionEngine engine, ConfigurationManager config) {
         this.engine = engine;
@@ -56,6 +58,51 @@ public class InteractionAnalyzer {
         if (distance > allowed) {
             engine.flag(player, state, AnomalyType.FAR_INTERACTION, String.format(Locale.ROOT,
                     "Odległość od bloku: %.2f; dozwolony zasięg: %.2f; blok: %s", distance, allowed, block.getType()));
+        }
+    }
+
+    /** Records only repeated crystal-placement attempts on valid vanilla base blocks. */
+    public void crystalUse(Player player) {
+        PlayerState state = engine.state(player);
+        if (state == null || !engine.enabled(Category.COMBAT)) return;
+        state.observe(Category.COMBAT);
+        long now = System.currentTimeMillis();
+        state.crystalUses.addLast(now);
+        PlayerState.trim(state.crystalUses, now, 2000);
+        if (state.crystalUses.size() >= maxCrystalUses) {
+            engine.flag(player, state, AnomalyType.CRYSTAL_USE_BURST,
+                    "Wykryto " + state.crystalUses.size() + " prób użycia kryształu w 2 s; sygnał automatyzacji, nie dowód AutoCrystal");
+            state.crystalUses.clear();
+        }
+    }
+
+    /** Tracks rapid respawn-anchor interactions; charging/detonating itself remains legal gameplay. */
+    public void anchorUse(Player player) {
+        PlayerState state = engine.state(player);
+        if (state == null || !engine.enabled(Category.COMBAT)) return;
+        state.observe(Category.COMBAT);
+        long now = System.currentTimeMillis();
+        state.anchorUses.addLast(now);
+        PlayerState.trim(state.anchorUses, now, 2000);
+        if (state.anchorUses.size() >= maxAnchorUses) {
+            engine.flag(player, state, AnomalyType.ANCHOR_USE_BURST,
+                    "Wykryto " + state.anchorUses.size() + " interakcji z kotwicą odrodzenia w 2 s; sygnał automatyzacji, nie dowód AutoAnchor");
+            state.anchorUses.clear();
+        }
+    }
+
+    /** Repeated totem pops are a weak combat signal; Bukkit cannot prove automatic offhand replacement. */
+    public void totemPop(Player player) {
+        PlayerState state = engine.state(player);
+        if (state == null || !engine.enabled(Category.COMBAT)) return;
+        state.observe(Category.COMBAT);
+        long now = System.currentTimeMillis();
+        state.totemPops.addLast(now);
+        PlayerState.trim(state.totemPops, now, 30_000);
+        if (state.totemPops.size() >= 3) {
+            engine.flag(player, state, AnomalyType.TOTEM_BURST,
+                    "3 lub więcej aktywacji totemu w 30 s; może wynikać z intensywnej walki, AutoTotem nie jest potwierdzony");
+            state.totemPops.clear();
         }
     }
 
