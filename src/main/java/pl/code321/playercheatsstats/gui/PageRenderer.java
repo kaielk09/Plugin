@@ -370,8 +370,16 @@ class PageRenderer {
             set(menu, 22, "GRAY_DYE", t("reports-empty"), List.of(t("report-empty-hint")));
             return;
         }
-        paginate(menu, names, (slot, name) -> set(menu, slot, "PAPER", "&f" + t("report-file"),
-                List.of("&7" + name, t("report-stored"))));
+        paginate(menu, names, (slot, name) -> button(menu, slot, "PAPER", "&f" + t("report-file"),
+                List.of("&7" + name, t("report-stored"), "&eClick to show server path"), click -> {
+                    var viewer = menu.inventory.getViewers().stream().filter(
+                            org.bukkit.entity.Player.class::isInstance)
+                            .map(org.bukkit.entity.Player.class::cast).findFirst().orElse(null);
+                    if (viewer != null && viewer.isOnline() && viewer.hasPermission(GuiManager.PERMISSION)) {
+                        viewer.sendMessage(net.kyori.adventure.text.Component.text(
+                                "PlayerCHEATSstats report: plugins/PlayerCHEATSstats/reports/" + name));
+                    }
+                }));
     }
 
     private void set(Menu menu, int slot, String material, String name, List<String> lore) {
