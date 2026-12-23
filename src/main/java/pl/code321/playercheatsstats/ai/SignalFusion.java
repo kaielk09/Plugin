@@ -1,11 +1,13 @@
 package pl.code321.playercheatsstats.ai;
 
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Combines distinct observed signal families into a bounded manual-review priority index. */
+/**
+ * Fuses only independent, positive findings. Correlated signals share a domain
+ * and cannot inflate the review priority merely by being emitted by several rules.
+ */
 final class SignalFusion {
     private SignalFusion() {}
 
@@ -13,6 +15,8 @@ final class SignalFusion {
         Map<String, Integer> domains = new HashMap<>();
         for (AIAnalyzer.Finding finding : findings) {
             if (finding == null || finding.signalStrength() <= 0) continue;
+            if (finding.status() != AIAnalyzer.PatternStatus.WEAK_SIGNAL
+                    && finding.status() != AIAnalyzer.PatternStatus.REPEATED_SIGNAL) continue;
             String domain = domain(finding.patternId());
             if (domain != null) domains.merge(domain, finding.signalStrength(), Math::max);
         }
@@ -23,17 +27,34 @@ final class SignalFusion {
                             "To nie potwierdza, że gracz jest czysty; oznacza tylko brak wzorca w tym klipie."));
         }
 
-        List<Integer> strengths = domains.values().stream()
-                .sorted(Comparator.reverseOrder()).toList();
-        double score = strengths.getFirst();
-        for (int i = 1; i < strengths.size(); i++) score += strengths.get(i) * 0.25;
-        int bounded = Math.min(75, (int) Math.round(score));
-        AIAnalyzer.PatternStatus status = domains.size() >= 2
+        int strongest = 0;
+        int secondary = 0;
+        int tertiary = 0;
+        for (int strength : domains.values()) {
+            if (strength > strongest) {
+                tertiary = secondary;
+                secondary = strongest;
+                strongest = strength;
+            } else if (strength > secondary) {
+                tertiary = secondary;
+                secondary = strength;
+            } else if (strength > tertiary) {
+                tertiary = strength;
+            }
+        }
+
+        // Secondary independent domains contribute less; no raw signal is counted twice.
+        int bounded = Math.min(75, (int) Math.round(strongest
+                + secondary * 0.25 + tertiary * 0.10));
+        boolean crossDomain = domains.size() >= 2 && bounded >= 30;
+        AIAnalyzer.PatternStatus status = crossDomain
                 ? AIAnalyzer.PatternStatus.REPEATED_SIGNAL : AIAnalyzer.PatternStatus.WEAK_SIGNAL;
         return new AIAnalyzer.Finding("REVIEW_PRIORITY", status, bounded, domains.size(),
-                List.of("Sygnały z " + domains.size() + " odrębnych grup: " + String.join(", ", domains.keySet().stream().sorted().toList()) + ".",
+                List.of("Sygnały z " + domains.size() + " niezależnych grup: "
+                                + String.join(", ", domains.keySet().stream().sorted().toList()) + ".",
                         "Indeks priorytetu ręcznej kontroli: " + bounded + "/100; nie jest to prawdopodobieństwo cheata ani dowód.",
-                        "Powiązane sygnały mogą mieć wspólną przyczynę; administrator powinien sprawdzić klip i niezależne dowody."));
+                        "Powiązane zdarzenia są łączone w jedną grupę, aby nie zawyżać wyniku.",
+                        "Administrator powinien sprawdzić klip, warunki serwera i niezależne dowody."));
     }
 
     private static String domain(String id) {
