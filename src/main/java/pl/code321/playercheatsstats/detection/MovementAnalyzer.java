@@ -21,7 +21,7 @@ public class MovementAnalyzer {
 
     MovementAnalyzer(DetectionEngine engine, ConfigurationManager config) {
         this.engine = engine;
-        this.maxSpeed = config.threshold("max-speed", 8.0);
+        this.maxSpeed = Math.min(8.0, config.threshold("max-speed", 8.0));
     }
 
     public void exempt(Player player, long millis) {
