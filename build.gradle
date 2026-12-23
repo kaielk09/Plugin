@@ -37,7 +37,7 @@ test {
 shadowJar {
     archiveClassifier = ''
     relocate 'com.cryptomorin.xseries', 'pl.code321.playercheatsstats.libs.xseries'
-    relocate 'org.sqlite', 'pl.code321.playercheatsstats.libs.sqlite'
+    // Keep sqlite-jdbc in its original package: its native JNI methods require it.
     mergeServiceFiles()
 }
 
