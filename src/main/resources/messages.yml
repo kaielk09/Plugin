@@ -8,7 +8,7 @@ pl:
   error: '&cNie udało się wczytać danych. Szczegóły w konsoli.'
   report-saved: '&aRaport zapisany: &f{0}'
   report-failed: '&cNie udało się zapisać raportu.'
-  level: {NORMAL: 'Normalny', LOW: 'Niskie podejrzenie', MEDIUM: 'Średnie podejrzenie', HIGH: 'Wysokie podejrzenie', CRITICAL: 'Krytyczne podejrzenie'}
+  level: {NORMAL: 'Normalny', LOW: 'Niskie podejrzenie', MEDIUM: 'Średnie podejrzenie', HIGH: 'Wysokie podejrzenie', CRITICAL: 'CHEATER — wysokie podejrzenie'}
   category: {MOVEMENT: 'Ruch', COMBAT: 'Walka', AIM: 'Celowanie', INTERACTION: 'Interakcje', MINING: 'Wydobycie', BEHAVIOR: 'Zachowanie'}
   anomaly:
     SPEED_SUSTAINED: 'Długotrwale zbyt wysoka prędkość'
@@ -134,7 +134,7 @@ en:
   error: '&cCould not load data. See the console.'
   report-saved: '&aReport saved: &f{0}'
   report-failed: '&cCould not save the report.'
-  level: {NORMAL: 'Normal', LOW: 'Low suspicion', MEDIUM: 'Medium suspicion', HIGH: 'High suspicion', CRITICAL: 'Critical suspicion'}
+  level: {NORMAL: 'Normal', LOW: 'Low suspicion', MEDIUM: 'Medium suspicion', HIGH: 'High suspicion', CRITICAL: 'CHEATER — high suspicion'}
   category: {MOVEMENT: 'Movement', COMBAT: 'Combat', AIM: 'Aim', INTERACTION: 'Interaction', MINING: 'Mining', BEHAVIOR: 'Behavior'}
   anomaly:
     SPEED_SUSTAINED: 'Sustained excessive speed'
