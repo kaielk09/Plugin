@@ -151,7 +151,7 @@ public final class ReplayManager {
     private void writeClip(Path target, Pending capture, List<Frame> frames) {
         try {
             Files.createDirectories(directory);
-            try (var file = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW);
+            try (var file = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
                  var gzip = new GZIPOutputStream(new BufferedOutputStream(file));
                  var out = new DataOutputStream(gzip)) {
                 out.writeInt(MAGIC);
