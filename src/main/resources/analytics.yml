@@ -22,6 +22,8 @@ thresholds:
   # Combat: suspicious attack-rate threshold; never a standalone proof.
   max-clicks-per-second: 20
   reach-tolerance: 0.35
+  # Extra distance beyond ping/motion allowance that makes one reach hit critical.
+  extreme-reach-margin: 1.0
   max-places-per-second: 14
   baseline-z-score: 4.0
 
@@ -38,4 +40,3 @@ thresholds:
 conditions:
   min-tps: 17.0
   max-ping: 300
-
