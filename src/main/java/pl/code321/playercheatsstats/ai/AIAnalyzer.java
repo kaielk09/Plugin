@@ -25,7 +25,15 @@ public final class AIAnalyzer {
         MANUAL_OFFHAND_SWAP,
         DAMAGE_RECEIVED,
         INVENTORY_ACTION,
-        HOTBAR_SLOT_CHANGE
+        HOTBAR_SLOT_CHANGE,
+        DAMAGE_RECEIVED,
+        ENTITY_ATTACK,
+        PLAYER_SWING,
+        BLOCK_INTERACTION,
+        BLOCK_PLACE,
+        BLOCK_BREAK,
+        CRYSTAL_USE,
+        ANCHOR_USE
     }
 
     public enum PatternStatus {
@@ -104,6 +112,7 @@ public final class AIAnalyzer {
         if (!clip.aiEvents().isEmpty()) {
             Analysis eventAnalysis = analyze(clip.aiEvents(), clip.eventTime() + 30_000L);
             findings.addAll(eventAnalysis.findings());
+            findings.add(analyzeActionContext(clip.aiEvents()));
             eventCount = eventAnalysis.eventsAnalyzed();
             truncated = eventAnalysis.truncated();
         } else {
@@ -139,6 +148,34 @@ public final class AIAnalyzer {
                     List.of("Klip nie zawiera próbek ruchu.")));
         }
         return new Analysis(eventCount, findings, truncated);
+    }
+
+    private Finding analyzeActionContext(List<Event> events) {
+        int damage = 0, attacks = 0, swings = 0, inventory = 0, hotbar = 0;
+        int interactions = 0, places = 0, breaks = 0, crystals = 0, anchors = 0;
+        for (Event event : events) {
+            switch (event.type()) {
+                case DAMAGE_RECEIVED -> damage++;
+                case ENTITY_ATTACK -> attacks++;
+                case PLAYER_SWING -> swings++;
+                case INVENTORY_ACTION -> inventory++;
+                case HOTBAR_SLOT_CHANGE -> hotbar++;
+                case BLOCK_INTERACTION -> interactions++;
+                case BLOCK_PLACE -> places++;
+                case BLOCK_BREAK -> breaks++;
+                case CRYSTAL_USE -> crystals++;
+                case ANCHOR_USE -> anchors++;
+                default -> { }
+            }
+        }
+        return new Finding("ACTION_CONTEXT", PatternStatus.NO_PATTERN, 0, events.size(),
+                List.of("W kontekście klipu: otrzymane obrażenia " + damage + ", ataki " + attacks
+                                + ", machnięcia " + swings + ".",
+                        "Ekwipunek " + inventory + ", zmiany hotbara " + hotbar
+                                + ", interakcje " + interactions + ", postawione bloki " + places
+                                + ", zniszczone bloki " + breaks + ".",
+                        "Użycia kryształów " + crystals + ", kotwic " + anchors + ".",
+                        "Są to zarejestrowane zdarzenia serwera; brak zdarzenia nie oznacza braku działania klienta."));
     }
 
     private Finding analyzeAutoTotem(List<Event> events) {

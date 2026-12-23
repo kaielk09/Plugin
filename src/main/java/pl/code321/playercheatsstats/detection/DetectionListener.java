@@ -57,7 +57,10 @@ public class DetectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDamaged(EntityDamageEvent event) {
-        if (event.getEntity() instanceof Player player) engine.movement().exempt(player, 2000);
+        if (event.getEntity() instanceof Player player) {
+            engine.recordAiEvent(player, AIAnalyzer.EventType.DAMAGE_RECEIVED, System.currentTimeMillis());
+            engine.movement().exempt(player, 2000);
+        }
     }
 
     @EventHandler
@@ -102,19 +105,27 @@ public class DetectionListener implements Listener {
     public void onAttack(EntityDamageByEntityEvent event) {
         if (event.getDamager() instanceof Player player
                 && event.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
+            engine.recordAiEvent(player, AIAnalyzer.EventType.ENTITY_ATTACK, System.currentTimeMillis());
             engine.combat().attack(player, event.getEntity());
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onSwing(PlayerAnimationEvent event) {
+        engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.PLAYER_SWING, System.currentTimeMillis());
         engine.combat().swing(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHotbarChange(PlayerItemHeldEvent event) {
+        engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.HOTBAR_SLOT_CHANGE, System.currentTimeMillis());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onInteract(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND || event.useInteractedBlock() == Event.Result.DENY) return;
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
+            engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.BLOCK_INTERACTION, System.currentTimeMillis());
             var block = event.getClickedBlock();
             engine.interaction().interact(event.getPlayer(), block);
             if (block != null && event.getItem() != null) {
@@ -143,6 +154,7 @@ public class DetectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
+        engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.BLOCK_PLACE, System.currentTimeMillis());
         engine.interaction().place(event.getPlayer());
     }
 
@@ -158,12 +170,14 @@ public class DetectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
+        engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.BLOCK_BREAK, System.currentTimeMillis());
         engine.mining().breakBlock(event.getPlayer(), event.getBlock());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
         if (event.getWhoClicked() instanceof Player player) {
+            engine.recordAiEvent(player, AIAnalyzer.EventType.INVENTORY_ACTION, System.currentTimeMillis());
             engine.interaction().inventoryClick(player);
             if (event.getClick() == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND) {
                 engine.recordAiEvent(player, AIAnalyzer.EventType.MANUAL_OFFHAND_SWAP, System.currentTimeMillis());

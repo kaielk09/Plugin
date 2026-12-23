@@ -82,6 +82,7 @@ public class InteractionAnalyzer {
         if (state == null || !engine.enabled(Category.COMBAT)) return;
         state.observe(Category.COMBAT);
         long now = System.currentTimeMillis();
+        engine.recordAiEvent(player, AIAnalyzer.EventType.CRYSTAL_USE, now);
         state.crystalUses.addLast(now);
         PlayerState.trim(state.crystalUses, now, 2000);
         if (state.crystalUses.size() >= maxCrystalUses) {
@@ -97,6 +98,7 @@ public class InteractionAnalyzer {
         if (state == null || !engine.enabled(Category.COMBAT)) return;
         state.observe(Category.COMBAT);
         long now = System.currentTimeMillis();
+        engine.recordAiEvent(player, AIAnalyzer.EventType.ANCHOR_USE, now);
         state.anchorUses.addLast(now);
         PlayerState.trim(state.anchorUses, now, 2000);
         if (state.anchorUses.size() >= maxAnchorUses) {
