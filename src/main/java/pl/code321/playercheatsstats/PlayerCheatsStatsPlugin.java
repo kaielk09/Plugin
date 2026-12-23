@@ -78,7 +78,25 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
                 database.backup(backupDirectory, backupsToKeep).exceptionally(error -> {
                     getLogger().log(Level.WARNING, "Scheduled database backup failed", error);
                     return null;
-                }), backupTicks, backupTicks);
+                }), 20L, backupTicks);
+
+        // Maintenance is serialized with normal reads/writes by the database worker.
+        Bukkit.getScheduler().runTaskTimer(this, () ->
+                database.checkpoint().exceptionally(error -> {
+                    getLogger().log(Level.WARNING, "SQLite WAL checkpoint failed", error);
+                    return "failed";
+                }), 20L * 10, 20L * 30 * 60);
+        Bukkit.getScheduler().runTaskTimer(this, () ->
+                database.optimize().exceptionally(error -> {
+                    getLogger().log(Level.WARNING, "SQLite optimize failed", error);
+                    return null;
+                }), 20L * 60 * 10, 20L * 60 * 60 * 6);
+
+        database.diagnostics().thenAccept(info -> getLogger().info("SQLite: " + info))
+                .exceptionally(error -> {
+                    getLogger().log(Level.WARNING, "Could not read SQLite diagnostics", error);
+                    return null;
+                });
 
         database.integrityCheck().thenAccept(result -> {
             if (!"ok".equalsIgnoreCase(result)) {
