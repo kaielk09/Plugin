@@ -29,8 +29,10 @@ public class HistoryManager {
                 uuid.toString());
              ResultSet r = s.executeQuery()) {
             while (r.next()) {
-                int[] categories = Arrays.stream(r.getString(4).split(",")).mapToInt(Integer::parseInt).toArray();
-                result.add(new ProfileData.Snapshot(r.getLong(1), r.getInt(2), r.getInt(3), categories));
+                int[] categories = parseCategories(r.getString(4));
+                result.add(new ProfileData.Snapshot(r.getLong(1),
+                        Math.max(0, Math.min(100, r.getInt(2))),
+                        Math.max(0, Math.min(100, r.getInt(3))), categories));
             }
         }
         return result;
@@ -41,9 +43,27 @@ public class HistoryManager {
         try (PreparedStatement s = DatabaseManager.prepare(c,
                 "SELECT start,ended FROM sessions WHERE uuid=? ORDER BY start DESC LIMIT 200", uuid.toString());
              ResultSet r = s.executeQuery()) {
-            while (r.next()) result.add(new ProfileData.Session(r.getLong(1), r.getLong(2)));
+            while (r.next()) {
+                long start = r.getLong(1);
+                long end = Math.max(start, r.getLong(2));
+                result.add(new ProfileData.Session(start, end));
+            }
         }
         return result;
+    }
+
+    private static int[] parseCategories(String raw) {
+        int[] values = new int[Category.values().length];
+        if (raw == null || raw.isBlank()) return values;
+        String[] parts = raw.split(",");
+        for (int i = 0; i < Math.min(parts.length, values.length); i++) {
+            try {
+                values[i] = Math.max(0, Math.min(100, Integer.parseInt(parts[i].trim())));
+            } catch (NumberFormatException ignored) {
+                values[i] = 0;
+            }
+        }
+        return values;
     }
 
     public void purge(Connection c, long evidenceBefore, long historyBefore, long ipBefore) throws SQLException {
