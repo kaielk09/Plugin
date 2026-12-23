@@ -40,7 +40,9 @@ public final class AIAnalyzer {
         RIPTIDE,
         VEHICLE_EXIT,
         SPRINT_TOGGLE,
-        SNEAK_TOGGLE
+        SNEAK_TOGGLE,
+        PLAYER_VELOCITY,
+        PLAYER_RESPAWN
     }
 
     public enum PatternStatus {
@@ -321,6 +323,7 @@ public final class AIAnalyzer {
         int matched = 0;
         int manual = 0;
         int pops = 0;
+        boolean[] replacementConsumed = new boolean[events.size()];
 
         for (int i = 0; i < events.size(); i++) {
             Event pop = events.get(i);
@@ -333,8 +336,9 @@ public final class AIAnalyzer {
                 long elapsed = next.timestampMillis() - pop.timestampMillis();
                 if (elapsed > TOTEM_REPLACEMENT_WINDOW_MS) break;
                 if (elapsed < 0) continue;
-                if (next.type() == EventType.OFFHAND_TOTEM_REPLACED) {
+                if (next.type() == EventType.OFFHAND_TOTEM_REPLACED && !replacementConsumed[j]) {
                     replacementIndex = j;
+                    replacementConsumed[j] = true;
                     break;
                 }
             }
