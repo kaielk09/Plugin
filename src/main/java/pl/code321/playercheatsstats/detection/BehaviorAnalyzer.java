@@ -64,8 +64,15 @@ public class BehaviorAnalyzer {
                     Bukkit.getScheduler().runTask(plugin, () -> {
                         // A delayed database result must not write into a state object from an old session.
                         if (player.isOnline() && engine.isCurrent(player, state)) {
+                            String label = switch (metric) {
+                                case "attacks" -> "ataki";
+                                case "breaks" -> "zniszczone bloki";
+                                case "places" -> "postawione bloki";
+                                case "distance" -> "przebyty dystans";
+                                default -> metric;
+                            };
                             engine.flag(player, state, AnomalyType.BASELINE_DEVIATION, String.format(Locale.ROOT,
-                                    "Nietypowa aktywność: %s = %.0f na minutę; odchylenie od własnej normy: %.1f", metric, value, z));
+                                    "Nietypowa aktywność: %s = %.0f na minutę; odchylenie od własnej normy: %.1f", label, value, z));
                         }
                     });
                 });
