@@ -171,8 +171,9 @@ public class GuiManager implements Listener {
             lore.add("§8To wskazówka do kontroli, nie dowód.");
             if (suspicious) {
                 displayAiResult(menu, "RED_DYE", "§cPCS AI: PODEJRZANE SYGNAŁY", lore);
-            } else if (analysis.findings().stream().anyMatch(f ->
-                    f.status() == AIAnalyzer.PatternStatus.INSUFFICIENT_DATA)) {
+            } else if (strength > 0) {
+                displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: SŁABY SYGNAŁ", lore);
+            } else if (analysis.eventsAnalyzed() == 0) {
                 displayAiResult(menu, "YELLOW_DYE", "§ePCS AI: ZA MAŁO DANYCH", lore);
             } else {
                 displayAiResult(menu, "LIME_DYE", "§aPCS AI: BRAK MOCNYCH SYGNAŁÓW", lore);
@@ -186,7 +187,7 @@ public class GuiManager implements Listener {
         menu.aiResultTitle = title;
         menu.aiResultLore = java.util.List.copyOf(lore);
         if (menu.view.tab() == Tab.DETAIL
-                && menu.inventory.getViewers().stream().anyMatch(viewer -> viewer.isOnline())) {
+                && menu.inventory.getViewers().stream().anyMatch(viewer -> viewer instanceof Player player && player.isOnline())) {
             renderer.render(menu);
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
