@@ -32,6 +32,9 @@ pl:
     BASELINE_DEVIATION: 'Odchylenie od własnego profilu'
     REPETITIVE_ACTIONS: 'Długie powtarzalne działania'
   gui:
+    dashboard: 'PANEL ADMINISTRATORA'
+    live-analysis: 'ANALIZA NA ŻYWO'
+    signals: 'SYGNAŁY'
     title: 'PCS • {0} • {1}'
     tab: {OVERVIEW: 'Przegląd', ALTS: 'Konta ALT', MOVEMENT: 'Ruch', COMBAT: 'Walka', AIM: 'Celowanie', INTERACTION: 'Interakcje', MINING: 'Wydobycie', BEHAVIOR: 'Zachowanie', HISTORY: 'Historia', RISK: 'Analiza ryzyka', EVIDENCE: 'Dowody', DETAIL: 'Szczegóły', REPORTS: 'Raporty'}
     open: '&eKliknij, aby otworzyć'
@@ -159,6 +162,9 @@ en:
     BASELINE_DEVIATION: 'Deviation from own baseline'
     REPETITIVE_ACTIONS: 'Long repetitive activity'
   gui:
+    dashboard: 'ADMIN DASHBOARD'
+    live-analysis: 'LIVE ANALYSIS'
+    signals: 'SIGNALS'
     title: 'PCS • {0} • {1}'
     tab: {OVERVIEW: 'Overview', ALTS: 'ALT Accounts', MOVEMENT: 'Movement', COMBAT: 'Combat', AIM: 'Aim', INTERACTION: 'Interactions', MINING: 'Mining', BEHAVIOR: 'Behavior', HISTORY: 'History', RISK: 'Risk Analysis', EVIDENCE: 'Evidence', DETAIL: 'Details', REPORTS: 'Reports'}
     open: '&eClick to open'
