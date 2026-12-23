@@ -13,10 +13,13 @@ final class SignalFusion {
 
     static AIAnalyzer.Finding summarize(List<AIAnalyzer.Finding> findings) {
         Map<String, Integer> domains = new HashMap<>();
+        boolean repeatedWithinPattern = false;
         for (AIAnalyzer.Finding finding : findings) {
             if (finding == null || finding.signalStrength() <= 0) continue;
             if (finding.status() != AIAnalyzer.PatternStatus.WEAK_SIGNAL
                     && finding.status() != AIAnalyzer.PatternStatus.REPEATED_SIGNAL) continue;
+            if (finding.status() == AIAnalyzer.PatternStatus.REPEATED_SIGNAL
+                    && finding.signalStrength() >= 30) repeatedWithinPattern = true;
             String domain = domain(finding.patternId());
             if (domain != null) domains.merge(domain, finding.signalStrength(), Math::max);
         }
@@ -47,7 +50,7 @@ final class SignalFusion {
         int bounded = Math.min(75, (int) Math.round(strongest
                 + secondary * 0.25 + tertiary * 0.10));
         boolean crossDomain = domains.size() >= 2 && bounded >= 30;
-        AIAnalyzer.PatternStatus status = crossDomain
+        AIAnalyzer.PatternStatus status = repeatedWithinPattern || crossDomain
                 ? AIAnalyzer.PatternStatus.REPEATED_SIGNAL : AIAnalyzer.PatternStatus.WEAK_SIGNAL;
         return new AIAnalyzer.Finding("REVIEW_PRIORITY", status, bounded, domains.size(),
                 List.of("Sygnały z " + domains.size() + " niezależnych grup: "
