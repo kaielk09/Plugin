@@ -135,6 +135,11 @@ public class DetectionListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSwapHands(PlayerSwapHandItemsEvent event) {
+        engine.interaction().totemSwap(event.getPlayer(), event.getOffHandItem().getType());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
         engine.interaction().place(event.getPlayer());
     }
@@ -156,6 +161,12 @@ public class DetectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
-        if (event.getWhoClicked() instanceof Player player) engine.interaction().inventoryClick(player);
+        if (event.getWhoClicked() instanceof Player player) {
+            engine.interaction().inventoryClick(player);
+            if (event.getClick() == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND
+                    && event.getCurrentItem() != null) {
+                engine.interaction().totemSwap(player, event.getCurrentItem().getType());
+            }
+        }
     }
 }
