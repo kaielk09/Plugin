@@ -24,6 +24,14 @@ public final class Format {
         return (int) Math.round(fraction * 100);
     }
 
+    /** Suspicion palette requested for the unified player score. */
+    public static String suspicionColor(int value) {
+        int score = Math.max(0, Math.min(100, value));
+        if (score >= 75) return "&c";
+        if (score >= 60) return "&6";
+        return "&a";
+    }
+
     /** Twenty segments, rounded to the nearest one. A negative value means no data. */
     public static String bar(int value, String color) {
         if (value < 0) return "&8[░░░░░░░░░░░░░░░░░░░░] -";
