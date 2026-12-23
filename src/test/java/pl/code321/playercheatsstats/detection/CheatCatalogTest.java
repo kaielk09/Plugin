@@ -21,6 +21,14 @@ class CheatCatalogTest {
     }
 
     @Test
+    void autoTotemBelongsToCombatAndHasOnlyPartialCoverage() {
+        var autototem = CheatCatalog.entries().stream()
+                .filter(e -> e.id().equals("autototem")).findFirst().orElseThrow();
+        assertEquals(CheatCatalog.Family.COMBAT, autototem.family());
+        assertEquals(CheatCatalog.Coverage.PARTIAL_SIGNAL, autototem.coverage());
+    }
+
+    @Test
     void packetOnlyFamiliesAreNotClaimedAsPaperDetections() {
         var timer = CheatCatalog.entries().stream().filter(e -> e.id().equals("timer")).findFirst().orElseThrow();
         var freecam = CheatCatalog.entries().stream().filter(e -> e.id().equals("freecam")).findFirst().orElseThrow();
