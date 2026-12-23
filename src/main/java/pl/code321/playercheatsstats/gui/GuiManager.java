@@ -107,13 +107,18 @@ public class GuiManager implements Listener {
     void report(Menu menu) {
         var viewers = menu.inventory.getViewers().stream().toList();
         if (viewers.isEmpty() || !(viewers.getFirst() instanceof Player viewer)) return;
+        if (!viewer.isOnline() || !viewer.hasPermission(PERMISSION)) return;
         reports.generate(menu.data).whenComplete((name, error) -> sync(() -> {
+            // The report may finish after the administrator has closed the panel or disconnected.
+            if (!viewer.isOnline() || !viewer.hasPermission(PERMISSION)) return;
             if (error != null) {
                 plugin.getLogger().log(java.util.logging.Level.WARNING, "Report failed", error);
                 config.send(viewer, "report-failed");
             } else {
                 config.send(viewer, "report-saved", name);
-                refresh(viewer, menu);
+                if (viewer.getOpenInventory().getTopInventory().getHolder(false) == menu) {
+                    refresh(viewer, menu);
+                }
             }
         }));
     }
@@ -133,7 +138,8 @@ public class GuiManager implements Listener {
             close(menu);
             return;
         }
-        if (event.getClickedInventory() != menu.inventory) return;
+        if (event.getClickedInventory() != menu.inventory || event.getRawSlot() < 0
+                || event.getRawSlot() >= menu.inventory.getSize()) return;
         var action = menu.actions.get(event.getSlot());
         long now = System.currentTimeMillis();
         if (action == null || now - menu.lastClick < 150) return;
