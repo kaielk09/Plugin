@@ -14,12 +14,14 @@ public class InteractionAnalyzer {
     private final int maxPlaces;
     private final int maxCrystalUses;
     private final int maxAnchorUses;
+    private final double rangeTolerance;
 
     InteractionAnalyzer(DetectionEngine engine, ConfigurationManager config) {
         this.engine = engine;
         this.maxPlaces = (int) config.threshold("max-places-per-second", 14);
         this.maxCrystalUses = Math.max(3, (int) config.threshold("max-crystal-uses-per-2s", 8));
         this.maxAnchorUses = Math.max(3, (int) config.threshold("max-anchor-uses-per-2s", 8));
+        this.rangeTolerance = Math.max(0.1, Math.min(1.0, config.threshold("interaction-range-tolerance", 0.75)));
     }
 
     public void place(Player player) {
@@ -55,11 +57,17 @@ public class InteractionAnalyzer {
         if (block == null) return;
         double range = XAttribute.of("block_interaction_range").map(XAttribute::get).map(player::getAttribute)
                 .map(a -> a.getValue()).orElse(4.5);
-        double distance = player.getEyeLocation().distance(block.getLocation().add(0.5, 0.5, 0.5));
-        double allowed = range + 1.8 + Math.min(1.5, player.getPing() / 200.0);
+        var eye = player.getEyeLocation().toVector();
+        var box = block.getBoundingBox();
+        double distance = Stats.distanceToBox(eye.getX(), eye.getY(), eye.getZ(),
+                box.getMinX(), box.getMinY(), box.getMinZ(),
+                box.getMaxX(), box.getMaxY(), box.getMaxZ());
+        // Measure to the nearest point of the block's collision box, not its centre.
+        // Keep latency tolerance bounded; the old fixed +1.8 blocks hid meaningful excess reach.
+        double allowed = range + Math.min(rangeTolerance, 0.15 + Math.max(0, player.getPing()) / 500.0);
         if (distance > allowed) {
             engine.flag(player, state, AnomalyType.FAR_INTERACTION, String.format(Locale.ROOT,
-                    "Odległość od bloku: %.2f; dozwolony zasięg: %.2f; blok: %s", distance, allowed, block.getType()));
+                    "Odległość do najbliższego punktu bloku: %.2f; dozwolony zasięg z tolerancją: %.2f; ping: %d ms; blok: %s", distance, allowed, player.getPing(), block.getType()));
         }
     }
 
