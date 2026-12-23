@@ -9,11 +9,22 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.RejectedExecutionException;
 
-public class ReportManager {
+public class ReportManager implements AutoCloseable {
     private final File folder;
     private final ConfigurationManager config;
+    /** Report generation is isolated from the common pool and has a strict queue bound. */
+    private final ThreadPoolExecutor reportWorker = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(8), runnable -> {
+                Thread thread = new Thread(runnable, "PCS-ReportWriter");
+                thread.setDaemon(true);
+                return thread;
+            }, new ThreadPoolExecutor.AbortPolicy());
 
     public ReportManager(File folder, ConfigurationManager config) {
         this.folder = folder;
@@ -28,16 +39,35 @@ public class ReportManager {
     }
 
     public CompletableFuture<String> generate(ProfileData data) {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                Files.createDirectories(folder.toPath());
-                String name = data.profile().uuid() + "_" + System.currentTimeMillis() + ".html";
-                Files.writeString(folder.toPath().resolve(name), html(data), StandardCharsets.UTF_8);
-                return name;
-            } catch (IOException e) {
-                throw new java.io.UncheckedIOException(e);
-            }
-        });
+        CompletableFuture<String> result = new CompletableFuture<>();
+        try {
+            reportWorker.execute(() -> {
+                try {
+                    Files.createDirectories(folder.toPath());
+                    String name = data.profile().uuid() + "_" + System.currentTimeMillis() + ".html";
+                    Files.writeString(folder.toPath().resolve(name), html(data), StandardCharsets.UTF_8);
+                    result.complete(name);
+                } catch (IOException error) {
+                    result.completeExceptionally(new java.io.UncheckedIOException(error));
+                } catch (Throwable error) {
+                    result.completeExceptionally(error);
+                }
+            });
+        } catch (RejectedExecutionException rejected) {
+            result.completeExceptionally(rejected);
+        }
+        return result;
+    }
+
+    @Override
+    public void close() {
+        reportWorker.shutdown();
+        try {
+            if (!reportWorker.awaitTermination(2, TimeUnit.SECONDS)) reportWorker.shutdownNow();
+        } catch (InterruptedException interrupted) {
+            reportWorker.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
     }
 
     private String html(ProfileData data) {
