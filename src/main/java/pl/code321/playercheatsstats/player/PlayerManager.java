@@ -116,8 +116,10 @@ public class PlayerManager {
     }
 
     public CompletableFuture<Optional<ProfileData>> load(UUID uuid) {
-        return inFlightLoads.computeIfAbsent(uuid, key -> {
-            CompletableFuture<Optional<ProfileData>> load = database.submit(c -> {
+        CompletableFuture<Optional<ProfileData>> existing = inFlightLoads.get(uuid);
+        if (existing != null) return existing;
+
+        CompletableFuture<Optional<ProfileData>> created = database.submit(c -> {
             ProfileData.Profile profile;
             try (PreparedStatement s = DatabaseManager.prepare(c,
                     "SELECT name,first_join,last_join,playtime,sessions FROM players WHERE uuid=?", uuid.toString());
@@ -127,12 +129,15 @@ public class PlayerManager {
                         r.getInt(5));
             }
             List<Evidence> list = evidence.load(c, uuid);
-                return Optional.of(new ProfileData(profile, score(c, uuid, list), list, history.sessions(c, uuid),
-                        history.snapshots(c, uuid), alts.links(c, uuid), reports.list(uuid)));
-            });
-            load.whenComplete((value, error) -> inFlightLoads.remove(key, load));
-            return load;
+            return Optional.of(new ProfileData(profile, score(c, uuid, list), list, history.sessions(c, uuid),
+                    history.snapshots(c, uuid), alts.links(c, uuid), reports.list(uuid)));
         });
+
+        CompletableFuture<Optional<ProfileData>> raced = inFlightLoads.putIfAbsent(uuid, created);
+        if (raced != null) return raced;
+        // Register after insertion so even an immediately rejected/completed future is removed safely.
+        created.whenComplete((value, error) -> inFlightLoads.remove(uuid, created));
+        return created;
     }
 
     private CheatSuspicionScore score(Connection c, UUID uuid, List<Evidence> list) throws SQLException {
