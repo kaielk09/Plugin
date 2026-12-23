@@ -110,17 +110,11 @@ class PageRenderer {
         var profile = menu.data.profile();
         boolean online = Bukkit.getPlayer(profile.uuid()) != null;
         int suspicion = menu.data.score().score();
-        String suspicionColor = Format.suspicionColor(suspicion);
-        ItemStack head = item("PLAYER_HEAD", suspicionColor + "&l" + profile.name(), List.of(
+        ItemStack head = item("PLAYER_HEAD", accent() + "&l" + profile.name(), List.of(
                 "&8" + profile.uuid(),
                 t("status", t(online ? "online" : "offline")),
                 t("playtime", Format.duration(profile.playtime())),
-                t("cheat-suspicion", suspicion),
-                Format.bar(suspicion, suspicionColor),
-                suspicion >= 50 ? t("suspected-status") : t("no-strong-signal"),
-                t("evidence-count", menu.data.evidence().size()),
-                t("confidence", menu.data.score().confidence()),
-                t("not-proof")));
+                Format.bar(suspicion, Format.suspicionColor(suspicion))));
         if (head.getItemMeta() instanceof SkullMeta meta) {
             meta.setOwningPlayer(Bukkit.getOfflinePlayer(profile.uuid()));
             head.setItemMeta(meta);
