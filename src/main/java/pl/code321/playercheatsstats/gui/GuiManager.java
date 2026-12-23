@@ -196,7 +196,7 @@ public class GuiManager implements Listener {
             menu.aiResultTitle = null;
             menu.aiResultLore = java.util.List.of();
             if (menu.view.tab() == Tab.DETAIL
-                    && menu.inventory.getViewers().stream().anyMatch(viewer -> viewer.isOnline())) {
+                    && menu.inventory.getViewers().stream().anyMatch(viewer -> viewer instanceof Player player && player.isOnline())) {
                 renderer.render(menu);
             }
         }, 200L);
