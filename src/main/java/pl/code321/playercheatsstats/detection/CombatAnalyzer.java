@@ -122,6 +122,28 @@ public class CombatAnalyzer {
             state.reachTarget = null;
         }
 
+        // A successful damage event while the target is still fully occluded is a strong
+        // but latency-sensitive signal. Require repeated hits on the same target.
+        if (player.hasLineOfSight(target)) {
+            if (target.getUniqueId().equals(state.occludedTarget)) {
+                state.occludedHits.clear();
+                state.occludedTarget = null;
+            }
+        } else {
+            if (!target.getUniqueId().equals(state.occludedTarget)) {
+                state.occludedHits.clear();
+                state.occludedTarget = target.getUniqueId();
+            }
+            state.occludedHits.addLast(now);
+            PlayerState.trim(state.occludedHits, now, 5000);
+            if (state.occludedHits.size() >= 2) {
+                engine.flag(player, state, AnomalyType.OCCLUDED_HIT,
+                        "Co najmniej 2 zarejestrowane trafienia w tego samego celu bez linii widzenia w 5 s; sprawdź ping i geometrię bloków");
+                state.occludedHits.clear();
+                state.occludedTarget = null;
+            }
+        }
+
         Vector toCenter = box.getCenter().subtract(eye);
         if (distance > 1.5 && toCenter.lengthSquared() > 0) {
             double angle = Math.toDegrees(player.getEyeLocation().getDirection().angle(toCenter));
