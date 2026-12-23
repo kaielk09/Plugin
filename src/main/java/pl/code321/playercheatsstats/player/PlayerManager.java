@@ -82,8 +82,9 @@ public class PlayerManager {
             // The join task runs earlier on the same thread, so the id is already available here.
             Long id = session.getNow(null);
             if (id != null) DatabaseManager.update(c, "UPDATE sessions SET ended=? WHERE id=?", now, id);
-            DatabaseManager.update(c, "UPDATE players SET playtime=playtime+?,last_join=? WHERE uuid=?",
-                    playedMillis, now, uuid.toString());
+            // last_join is set once in join(); periodic flushes must only accumulate playtime.
+            DatabaseManager.update(c, "UPDATE players SET playtime=playtime+? WHERE uuid=?",
+                    Math.max(0L, playedMillis), uuid.toString());
             for (var entry : observed.entrySet()) {
                 DatabaseManager.update(c, "INSERT INTO category_stats VALUES(?,?,?) ON CONFLICT(uuid,category) "
                                 + "DO UPDATE SET observations=observations+excluded.observations",
