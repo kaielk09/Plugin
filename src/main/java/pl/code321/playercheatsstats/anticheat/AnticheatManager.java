@@ -1,7 +1,5 @@
 package pl.code321.playercheatsstats.anticheat;
 
-import net.kyori.adventure.text.Component;
-import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -9,12 +7,14 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import pl.code321.playercheatsstats.model.AnomalyType;
 import pl.code321.playercheatsstats.model.Category;
 import pl.code321.playercheatsstats.model.CategoryScore;
+import pl.code321.playercheatsstats.model.Evidence;
 import pl.code321.playercheatsstats.model.ProfileData;
 import pl.code321.playercheatsstats.player.PlayerManager;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Date;
+import java.time.Duration;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Map;
@@ -23,21 +23,31 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
-/** Optional automatic punishment layer, isolated from passive statistics and evidence collection. */
+/**
+ * Automatic punishment layer. It is intentionally separate from passive
+ * statistics; ban history is keyed by UUID and survives restarts.
+ */
 public final class AnticheatManager {
+    private static final String BAN_SOURCE = "PlayerCHEATSStats AntiCheat";
+
     private final JavaPlugin plugin;
-    private final File file;
+    private final File settingsFile;
     private final YamlConfiguration settings;
+    private final File historyFile;
+    private final YamlConfiguration banHistory;
     private volatile boolean enabled;
     private final Set<UUID> checksInFlight = ConcurrentHashMap.newKeySet();
     private final Set<UUID> punished = ConcurrentHashMap.newKeySet();
 
     public AnticheatManager(JavaPlugin plugin) {
         this.plugin = plugin;
-        this.file = new File(plugin.getDataFolder(), "anticheat.yml");
-        if (!file.exists()) plugin.saveResource("anticheat.yml", false);
-        this.settings = YamlConfiguration.loadConfiguration(file);
+        this.settingsFile = new File(plugin.getDataFolder(), "anticheat.yml");
+        if (!settingsFile.exists()) plugin.saveResource("anticheat.yml", false);
+        this.settings = YamlConfiguration.loadConfiguration(settingsFile);
         this.enabled = settings.getBoolean("enabled", false);
+
+        this.historyFile = new File(plugin.getDataFolder(), "anticheat-bans.yml");
+        this.banHistory = YamlConfiguration.loadConfiguration(historyFile);
     }
 
     public boolean isEnabled() {
@@ -47,7 +57,7 @@ public final class AnticheatManager {
     public synchronized boolean setEnabled(boolean enabled) {
         settings.set("enabled", enabled);
         try {
-            settings.save(file);
+            settings.save(settingsFile);
             this.enabled = enabled;
             return true;
         } catch (IOException exception) {
@@ -83,7 +93,7 @@ public final class AnticheatManager {
         long cutoff = System.currentTimeMillis() - recentWindow;
         Map<Category, Set<AnomalyType>> recentTypes = new EnumMap<>(Category.class);
         Map<Category, Integer> recentCounts = new EnumMap<>(Category.class);
-        for (var item : profile.evidence()) {
+        for (Evidence item : profile.evidence()) {
             if (item.time() < cutoff) continue;
             recentCounts.merge(item.category(), 1, Integer::sum);
             recentTypes.computeIfAbsent(item.category(), ignored -> EnumSet.noneOf(AnomalyType.class))
@@ -110,19 +120,66 @@ public final class AnticheatManager {
                 || player.hasPermission("playercheatsstats.anticheat.bypass")) return;
         if (!qualifies(profile)) return;
 
-        String reason = settings.getString("punishment.reason",
-                "PlayerCHEATSstats Anticheat: repeated high-confidence detections");
-        int days = Math.max(1, settings.getInt("punishment.ban-days", 7));
-        Date expiry = new Date(System.currentTimeMillis() + days * 86_400_000L);
+        long recentWindow = Math.max(60L, settings.getLong("thresholds.recent-window-seconds", 900))
+                * 1000L;
+        long cutoff = System.currentTimeMillis() - recentWindow;
+        Evidence primaryEvidence = profile.evidence().stream()
+                .filter(item -> item.time() >= cutoff)
+                .max(Comparator.comparingDouble(item -> item.impact() > 0
+                        ? item.impact() : item.severity() * item.quality()))
+                .orElse(null);
+        String cheatName = primaryEvidence == null
+                ? "Suspicious behavior" : cheatName(primaryEvidence.type());
+
+        int previousBans = banHistory.getInt("players." + uuid, 0);
+        int banNumber = previousBans + 1;
+        int days = BanEscalationPolicy.daysForBanNumber(banNumber);
+        String reason = "Cheat detected: " + cheatName + " | Ban #" + banNumber
+                + " | Duration: " + days + " days";
+
+        // Persist the escalation count before issuing the ban. If persistence fails,
+        // do not punish: otherwise a restart could silently reset the escalation.
+        banHistory.set("players." + uuid, banNumber);
         try {
-            Bukkit.getBanList(BanList.Type.NAME).addBan(player.getName(), reason, expiry, "PlayerCHEATSstats");
+            banHistory.save(historyFile);
+        } catch (IOException exception) {
+            banHistory.set("players." + uuid, previousBans);
+            plugin.getLogger().log(Level.SEVERE, "Could not persist anticheat ban history; ban cancelled.", exception);
+            return;
+        }
+
+        try {
+            player.ban(reason, Duration.ofDays(days), BAN_SOURCE, true);
             punished.add(uuid);
-            player.kick(Component.text(reason));
-            plugin.getLogger().warning("Anticheat issued a " + days + "-day ban to " + player.getName()
-                    + " (score=" + profile.score().score() + ", confidence="
-                    + profile.score().confidence() + "%).");
+            plugin.getLogger().warning(BAN_SOURCE + " issued ban #" + banNumber + " (" + days
+                    + " days) to " + player.getName() + "; detection=" + cheatName
+                    + ", score=" + profile.score().score()
+                    + ", confidence=" + profile.score().confidence() + "%.");
         } catch (RuntimeException exception) {
+            banHistory.set("players." + uuid, previousBans);
+            try {
+                banHistory.save(historyFile);
+            } catch (IOException rollbackError) {
+                exception.addSuppressed(rollbackError);
+            }
             plugin.getLogger().log(Level.SEVERE, "Anticheat could not punish " + player.getName(), exception);
         }
+    }
+
+    private static String cheatName(AnomalyType type) {
+        return switch (type) {
+            case SPEED_SUSTAINED, COBWEB_SPEED -> "Speed";
+            case HOVER, IMPOSSIBLE_ASCENT -> "Fly";
+            case REACH, HIT_OUTSIDE_VIEW, OCCLUDED_HIT -> "Reach / combat";
+            case HIGH_ATTACK_RATE, REGULAR_ATTACKS -> "AutoClicker / combat";
+            case MULTI_TARGET -> "KillAura / multi-target";
+            case AIM_SNAP, AIM_CONSTANT_STEP, AIM_CONSTANT_PITCH_STEP, AIM_LOCK -> "AimAssist";
+            case PLACE_RATE -> "Scaffold / fast placement";
+            case FAST_INVENTORY, TOTEM_REPLACE_FAST -> "Inventory automation";
+            case FAST_BREAK, HIDDEN_ORE_RATIO -> "Mining automation";
+            case CRYSTAL_USE_BURST, ANCHOR_USE_BURST, TOTEM_BURST -> "Combat automation";
+            case FAR_INTERACTION -> "Reach / interaction";
+            case REGULAR_INTERACTION, BASELINE_DEVIATION, REPETITIVE_ACTIONS -> "Suspicious behavior";
+        };
     }
 }
