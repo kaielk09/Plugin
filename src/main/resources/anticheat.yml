@@ -1,0 +1,16 @@
+# Optional automatic punishment module.
+# Keep disabled until the server has been tested with its own players and latency conditions.
+enabled: false
+
+thresholds:
+  # Conservative defaults: a very high score alone is not enough.
+  overall-score: 97
+  confidence: 95
+  minimum-observations: 500
+  independent-categories: 3
+  category-score: 85
+  evidence-per-category: 6
+
+punishment:
+  ban-days: 7
+  reason: "PlayerCHEATSstats Anticheat: repeated high-confidence detections"
