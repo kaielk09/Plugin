@@ -170,6 +170,7 @@ public final class AnticheatManager {
         return switch (type) {
             case SPEED_SUSTAINED, COBWEB_SPEED -> "Speed";
             case HOVER, IMPOSSIBLE_ASCENT -> "Fly";
+            case PACKET_RATE_BURST -> "Timer / abnormal packet cadence";
             case REACH, HIT_OUTSIDE_VIEW, OCCLUDED_HIT -> "Reach / combat";
             case HIGH_ATTACK_RATE, REGULAR_ATTACKS -> "AutoClicker / combat";
             case MULTI_TARGET -> "KillAura / multi-target";
