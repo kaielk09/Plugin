@@ -5,6 +5,9 @@ import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.Map;
@@ -17,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Packet callbacks run on network threads; Bukkit and detection state are
  * accessed only after scheduling back onto the server thread.
  */
-public final class PacketRateListener implements PacketListener {
+public final class PacketRateListener implements PacketListener, Listener {
     private static final int WINDOW_MS = 1_000;
     private static final int RATE_THRESHOLD = 60;
     private static final int REQUIRED_WINDOWS = 3;
@@ -114,6 +117,12 @@ public final class PacketRateListener implements PacketListener {
     }
 
     public void forget(UUID uuid) { windows.remove(uuid); }
+
+    /** Keep per-player packet windows bounded when players disconnect. */
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        forget(event.getPlayer().getUniqueId());
+    }
 
     private static final class Window {
         private long startedAt;
