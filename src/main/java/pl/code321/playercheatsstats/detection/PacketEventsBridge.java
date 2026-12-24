@@ -26,7 +26,7 @@ public final class PacketEventsBridge {
         if (listener != null) return;
         PacketRateListener created = new PacketRateListener(plugin, engine);
         PacketListenerCommon handle = PacketEvents.getAPI().getEventManager()
-                .registerListener(created, PacketListenerPriority.MONITOR);
+                .registerListener(created, PacketListenerPriority.HIGH);
         try {
             Bukkit.getPluginManager().registerEvents(created, plugin);
             listener = created;
