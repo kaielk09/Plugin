@@ -1,6 +1,6 @@
 package pl.code321.playercheatsstats.detection;
 
-import com.github.retrooper.packetevents.event.PacketListenerAbstract;
+import com.github.retrooper.packetevents.event.PacketListener;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
 import org.bukkit.Bukkit;
@@ -12,11 +12,11 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Read-only PacketEvents adapter. It records only movement packet cadence.
+ * Read-only PacketEvents adapter. It records movement packet cadence.
  * Packet callbacks run on network threads; Bukkit and detection state are
  * accessed only after scheduling back onto the server thread.
  */
-public final class PacketRateListener extends PacketListenerAbstract {
+public final class PacketRateListener implements PacketListener {
     private static final int WINDOW_MS = 1_000;
     private static final int RATE_THRESHOLD = 60;
     private static final int REQUIRED_WINDOWS = 3;
