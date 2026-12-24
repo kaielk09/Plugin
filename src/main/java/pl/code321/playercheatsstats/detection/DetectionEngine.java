@@ -29,6 +29,7 @@ public class DetectionEngine {
     private final CombatAnalyzer combat;
     private final AimAnalyzer aim;
     private final InteractionAnalyzer interaction;
+    private final PlacementPatternAnalyzer placement;
     private final MiningAnalyzer mining;
     private final BehaviorAnalyzer behavior;
 
@@ -48,6 +49,7 @@ public class DetectionEngine {
         combat = new CombatAnalyzer(this, config);
         aim = new AimAnalyzer(this);
         interaction = new InteractionAnalyzer(this, config);
+        placement = new PlacementPatternAnalyzer(this);
         mining = new MiningAnalyzer(this);
         behavior = new BehaviorAnalyzer(plugin, this, config, baselines);
 
@@ -76,6 +78,7 @@ public class DetectionEngine {
     }
 
     public void quit(UUID uuid) {
+        placement.quit(uuid);
         replays.quit(uuid);
         PlayerState state = states.remove(uuid);
         if (state == null) return;
@@ -152,5 +155,9 @@ public class DetectionEngine {
 
     public MiningAnalyzer mining() {
         return mining;
+    }
+
+    public PlacementPatternAnalyzer placement() {
+        return placement;
     }
 }
