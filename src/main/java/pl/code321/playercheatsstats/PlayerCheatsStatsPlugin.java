@@ -132,7 +132,7 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
         }
         try {
             Class<?> bridgeType = Class.forName(
-                    "pl.code321.playercheatsstats.detection.PacketEventsBridge", true, getClassLoader());
+                    "pl.code321.playercheatsstats.detection.PacketEventsBridge", true, getClass().getClassLoader());
             Object bridge = bridgeType.getConstructor(JavaPlugin.class, DetectionEngine.class)
                     .newInstance(this, engine);
             bridgeType.getMethod("start").invoke(bridge);
