@@ -147,7 +147,16 @@ public class DetectionEngine {
                         + x + ", " + y + ", " + z);
     }
 
-    /** Called on the server thread after the packet adapter confirms a sustained packet-rate anomaly. */
+    /** Called on the server thread after the packet adapter rejects an impossible rotation. */
+    public void invalidRotationPacket(Player player, float yaw, float pitch) {
+        PlayerState state = state(player);
+        if (state == null || !enabled(Category.MOVEMENT)) return;
+        state.observe(Category.MOVEMENT);
+        flag(player, state, AnomalyType.INVALID_ROTATION_PACKET,
+                "Cancelled impossible client rotation: yaw=" + yaw + ", pitch=" + pitch);
+    }
+
+    /** Called on the server thread after a sustained packet-rate anomaly. */
     public void packetRateBurst(Player player, int packetsPerSecond) {
         PlayerState state = state(player);
         if (state == null || !enabled(Category.MOVEMENT)) return;
@@ -157,27 +166,10 @@ public class DetectionEngine {
                         + " packets/s across multiple one-second windows; partial Timer signal only");
     }
 
-    public MovementAnalyzer movement() {
-        return movement;
-    }
-
-    public CombatAnalyzer combat() {
-        return combat;
-    }
-
-    public AimAnalyzer aim() {
-        return aim;
-    }
-
-    public InteractionAnalyzer interaction() {
-        return interaction;
-    }
-
-    public MiningAnalyzer mining() {
-        return mining;
-    }
-
-    public PlacementPatternAnalyzer placement() {
-        return placement;
-    }
+    public MovementAnalyzer movement() { return movement; }
+    public CombatAnalyzer combat() { return combat; }
+    public AimAnalyzer aim() { return aim; }
+    public InteractionAnalyzer interaction() { return interaction; }
+    public MiningAnalyzer mining() { return mining; }
+    public PlacementPatternAnalyzer placement() { return placement; }
 }
