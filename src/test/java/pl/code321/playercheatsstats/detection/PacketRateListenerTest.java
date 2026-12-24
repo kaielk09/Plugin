@@ -22,6 +22,15 @@ class PacketRateListenerTest {
     }
 
     @Test
+    void packetRateIsNormalizedAcrossUnevenWindows() {
+        assertEquals(60, PacketRateListener.packetsPerSecond(60, 1_000));
+        assertEquals(60, PacketRateListener.packetsPerSecond(90, 1_500));
+        assertEquals(30, PacketRateListener.packetsPerSecond(60, 2_000));
+        assertEquals(0, PacketRateListener.packetsPerSecond(10, 0));
+        assertEquals(0, PacketRateListener.packetsPerSecond(-1, 1_000));
+    }
+
+    @Test
     void packetRateThresholdIsConservative() {
         assertTrue(PacketRateListener.isRateSuspicious(60));
         assertFalse(PacketRateListener.isRateSuspicious(59));
