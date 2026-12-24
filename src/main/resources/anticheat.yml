@@ -10,6 +10,8 @@ thresholds:
   independent-categories: 3
   category-score: 85
   evidence-per-category: 6
+  distinct-types-per-category: 2
+  recent-window-seconds: 900
 
 punishment:
   ban-days: 7
