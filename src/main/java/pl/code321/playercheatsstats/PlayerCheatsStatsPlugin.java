@@ -3,6 +3,7 @@ package pl.code321.playercheatsstats;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 import pl.code321.playercheatsstats.alt.AltAccountManager;
+import pl.code321.playercheatsstats.anticheat.AnticheatManager;
 import pl.code321.playercheatsstats.api.ApiManager;
 import pl.code321.playercheatsstats.baseline.BaselineManager;
 import pl.code321.playercheatsstats.command.PcsCommand;
@@ -28,6 +29,7 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
     private GuiManager gui;
     private ReplayManager replays;
     private ReportManager reports;
+    private AnticheatManager anticheat;
 
     @Override
     public void onEnable() {
@@ -40,6 +42,7 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
+        anticheat = new AnticheatManager(this);
         SuspicionScoreManager scores = new SuspicionScoreManager(config.scoreSettings());
         EvidenceManager evidence = new EvidenceManager(database, scores,
                 Math.min(5L, config.analytics().getLong("score.evidence-cooldown-seconds", 5)) * 1000,
@@ -50,13 +53,13 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
         PlayerManager players = new PlayerManager(database, evidence, history, alts, scores, reports);
 
         replays = new ReplayManager(this);
-        engine = new DetectionEngine(this, config, players, evidence, new BaselineManager(database), replays);
+        engine = new DetectionEngine(this, config, players, evidence, new BaselineManager(database), replays, anticheat);
         gui = new GuiManager(this, config, players, engine, reports, replays);
         new ApiManager(this, players);
 
         getServer().getPluginManager().registerEvents(new DetectionListener(engine), this);
         getServer().getPluginManager().registerEvents(gui, this);
-        PcsCommand command = new PcsCommand(this, config, players, gui);
+        PcsCommand command = new PcsCommand(this, config, players, gui, anticheat);
         var registered = getCommand("playercheatsstats");
         registered.setExecutor(command);
         registered.setTabCompleter(command);
