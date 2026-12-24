@@ -1,10 +1,6 @@
 package pl.code321.playercheatsstats;
 
 import org.bukkit.Bukkit;
-import com.github.retrooper.packetevents.PacketEvents;
-import com.github.retrooper.packetevents.event.PacketListenerCommon;
-import com.github.retrooper.packetevents.event.PacketListenerPriority;
-import pl.code321.playercheatsstats.detection.PacketRateListener;
 import org.bukkit.plugin.java.JavaPlugin;
 import pl.code321.playercheatsstats.alt.AltAccountManager;
 import pl.code321.playercheatsstats.anticheat.AnticheatManager;
@@ -34,7 +30,8 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
     private ReplayManager replays;
     private ReportManager reports;
     private AnticheatManager anticheat;
-    private PacketListenerCommon packetRateListenerRegistration;
+    // Kept as Object so the plugin can load even when optional PacketEvents is absent.
+    private Object packetEventsBridge;
 
     @Override
     public void onEnable() {
@@ -59,19 +56,7 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
 
         replays = new ReplayManager(this);
         engine = new DetectionEngine(this, config, players, evidence, new BaselineManager(database), replays, anticheat);
-        if (getServer().getPluginManager().isPluginEnabled("packetevents")) {
-            try {
-                PacketRateListener listener = new PacketRateListener(this, engine);
-                packetRateListenerRegistration = PacketEvents.getAPI().getEventManager()
-                        .registerListener(listener, PacketListenerPriority.MONITOR);
-                getLogger().info("PacketEvents adapter enabled: read-only movement packet cadence monitoring.");
-            } catch (RuntimeException exception) {
-                packetRateListenerRegistration = null;
-                getLogger().log(Level.WARNING, "PacketEvents detected but adapter could not start; packet-only checks are unavailable.", exception);
-            }
-        } else {
-            getLogger().warning("PacketEvents is not installed. Packet-only detection is unavailable; Paper-based analysis remains active.");
-        }
+        startOptionalPacketEvents();
         gui = new GuiManager(this, config, players, engine, reports, replays);
         new ApiManager(this, players);
 
@@ -135,12 +120,45 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
         });
     }
 
+    /**
+     * Load the optional PacketEvents adapter only after confirming the dependency is
+     * enabled. Reflection keeps PacketEvents classes out of this plugin's startup
+     * linkage, so servers without PacketEvents can still load the plugin safely.
+     */
+    private void startOptionalPacketEvents() {
+        if (!getServer().getPluginManager().isPluginEnabled("packetevents")) {
+            getLogger().warning("PacketEvents is not installed. Packet-only checks are unavailable; Paper analysis remains active.");
+            return;
+        }
+        try {
+            Class<?> bridgeType = Class.forName(
+                    "pl.code321.playercheatsstats.detection.PacketEventsBridge", true, getClassLoader());
+            Object bridge = bridgeType.getConstructor(JavaPlugin.class, DetectionEngine.class)
+                    .newInstance(this, engine);
+            bridgeType.getMethod("start").invoke(bridge);
+            packetEventsBridge = bridge;
+            getLogger().info("PacketEvents adapter enabled: validated movement packets and cadence monitoring.");
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            packetEventsBridge = null;
+            getLogger().log(Level.WARNING,
+                    "PacketEvents is present but its adapter could not start; packet-only checks are unavailable.", exception);
+        }
+    }
+
+    private void stopOptionalPacketEvents() {
+        Object bridge = packetEventsBridge;
+        packetEventsBridge = null;
+        if (bridge == null) return;
+        try {
+            bridge.getClass().getMethod("close").invoke(bridge);
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            getLogger().log(Level.WARNING, "Could not stop the optional PacketEvents adapter cleanly.", exception);
+        }
+    }
+
     @Override
     public void onDisable() {
-        if (packetRateListenerRegistration != null && getServer().getPluginManager().isPluginEnabled("packetevents")) {
-            try { PacketEvents.getAPI().getEventManager().unregisterListener(packetRateListenerRegistration); }
-            catch (RuntimeException exception) { getLogger().log(Level.WARNING, "Could not unregister PacketEvents listener cleanly.", exception); }
-        }
+        stopOptionalPacketEvents();
         if (gui != null) gui.closeAll();
         if (engine != null) engine.shutdown();
         if (replays != null) replays.shutdown();
