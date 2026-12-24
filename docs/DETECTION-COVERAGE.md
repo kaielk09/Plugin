@@ -45,6 +45,12 @@ The catalogue currently includes more than 50 families across combat, aim, movem
 5. Individual weak signals are not proof. The optional punishment module is disabled by default and requires high scores plus evidence from multiple independent categories.
 6. ALT/IP correlation is not proof of shared ownership. Raw IP addresses must not appear in evidence or reports.
 
+## Packet integration
+
+The optional PacketEvents adapter is read-only and monitors sustained movement-packet cadence. It requires the separate PacketEvents plugin (2.11.0 or newer; 2.11.0 added Minecraft 1.21.11 support). It records a partial Timer-like signal only after repeated high-rate windows. It does not cancel packets or ban from this signal alone. PacketEvents is a `softdepend`, so the main plugin continues to work without it.
+
+This first packet adapter is not a full packet prediction engine. BadPackets, Blink, Freecam, NoFall, AntiKnockback, and packet-level interaction validation still need dedicated stateful checks and tests.
+
 ## Packet integration roadmap
 
 Packet-level coverage should be implemented as a separate, optional, read-only adapter for the target Paper version. It must observe only the protocol metadata required for detection, must not capture raw keystrokes, and must not cancel or alter gameplay packets. Packet-only catalogue entries remain marked as requiring integration until actual listeners, tests and compatibility checks exist.
