@@ -2,7 +2,7 @@ package pl.code321.playercheatsstats;
 
 import org.bukkit.Bukkit;
 import com.github.retrooper.packetevents.PacketEvents;
-import com.github.retrooper.packetevents.event.PacketListenerAbstract;
+import com.github.retrooper.packetevents.event.PacketListenerCommon;
 import com.github.retrooper.packetevents.event.PacketListenerPriority;
 import pl.code321.playercheatsstats.detection.PacketRateListener;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -34,7 +34,7 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
     private ReplayManager replays;
     private ReportManager reports;
     private AnticheatManager anticheat;
-    private PacketRateListener packetRateListener;
+    private PacketListenerCommon packetRateListenerRegistration;
 
     @Override
     public void onEnable() {
@@ -61,11 +61,12 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
         engine = new DetectionEngine(this, config, players, evidence, new BaselineManager(database), replays, anticheat);
         if (getServer().getPluginManager().isPluginEnabled("packetevents")) {
             try {
-                packetRateListener = new PacketRateListener(this, engine);
-                PacketEvents.getAPI().getEventManager().registerListener(packetRateListener, PacketListenerPriority.MONITOR);
+                PacketRateListener listener = new PacketRateListener(this, engine);
+                packetRateListenerRegistration = PacketEvents.getAPI().getEventManager()
+                        .registerListener(listener, PacketListenerPriority.MONITOR);
                 getLogger().info("PacketEvents adapter enabled: read-only movement packet cadence monitoring.");
             } catch (RuntimeException exception) {
-                packetRateListener = null;
+                packetRateListenerRegistration = null;
                 getLogger().log(Level.WARNING, "PacketEvents detected but adapter could not start; packet-only checks are unavailable.", exception);
             }
         } else {
@@ -136,8 +137,8 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (packetRateListener != null && getServer().getPluginManager().isPluginEnabled("packetevents")) {
-            try { PacketEvents.getAPI().getEventManager().unregisterListener(packetRateListener); }
+        if (packetRateListenerRegistration != null && getServer().getPluginManager().isPluginEnabled("packetevents")) {
+            try { PacketEvents.getAPI().getEventManager().unregisterListener(packetRateListenerRegistration); }
             catch (RuntimeException exception) { getLogger().log(Level.WARNING, "Could not unregister PacketEvents listener cleanly.", exception); }
         }
         if (gui != null) gui.closeAll();
