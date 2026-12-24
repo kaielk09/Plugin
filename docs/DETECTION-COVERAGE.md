@@ -47,7 +47,7 @@ The catalogue currently includes more than 50 families across combat, aim, movem
 
 ## Packet integration
 
-The optional PacketEvents adapter is read-only and monitors sustained movement-packet cadence. It requires the separate PacketEvents plugin (2.11.0 or newer; 2.11.0 added Minecraft 1.21.11 support). It records a partial Timer-like signal only after repeated high-rate windows. It does not cancel packets or ban from this signal alone. PacketEvents is a `softdepend`, so the main plugin continues to work without it.
+The optional PacketEvents adapter monitors sustained movement-packet cadence and cancels only structurally impossible movement coordinates (non-finite values or beyond hard protocol/world bounds). It requires the separate PacketEvents plugin (2.11.0 or newer; 2.11.0 added Minecraft 1.21.11 support). It records a partial Timer-like signal only after repeated high-rate windows. It does not cancel packets or ban from this signal alone. PacketEvents is a `softdepend`, so the main plugin continues to work without it.
 
 This first packet adapter is not a full packet prediction engine. BadPackets, Blink, Freecam, NoFall, AntiKnockback, and packet-level interaction validation still need dedicated stateful checks and tests.
 
