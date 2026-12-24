@@ -137,6 +137,16 @@ public class DetectionEngine {
         if (player != null) replays.recordAiEvent(player.getUniqueId(), type, timestamp);
     }
 
+    /** Called on the server thread after the packet adapter rejects an impossible position. */
+    public void invalidMovementPacket(Player player, double x, double y, double z) {
+        PlayerState state = state(player);
+        if (state == null || !enabled(Category.MOVEMENT)) return;
+        state.observe(Category.MOVEMENT);
+        flag(player, state, AnomalyType.INVALID_MOVEMENT_PACKET,
+                "Cancelled impossible movement coordinates from client packet: "
+                        + x + ", " + y + ", " + z);
+    }
+
     /** Called on the server thread after the packet adapter confirms a sustained packet-rate anomaly. */
     public void packetRateBurst(Player player, int packetsPerSecond) {
         PlayerState state = state(player);
