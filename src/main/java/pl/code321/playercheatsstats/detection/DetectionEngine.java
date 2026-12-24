@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import pl.code321.playercheatsstats.ai.AIAnalyzer;
+import pl.code321.playercheatsstats.anticheat.AnticheatManager;
 import pl.code321.playercheatsstats.baseline.BaselineManager;
 import pl.code321.playercheatsstats.config.ConfigurationManager;
 import pl.code321.playercheatsstats.evidence.EvidenceManager;
@@ -17,6 +18,7 @@ import java.util.*;
 public class DetectionEngine {
     private final JavaPlugin plugin;
     private final ReplayManager replays;
+    private final AnticheatManager anticheat;
     private final ConfigurationManager config;
     private final PlayerManager players;
     private final EvidenceManager evidence;
@@ -31,9 +33,11 @@ public class DetectionEngine {
     private final BehaviorAnalyzer behavior;
 
     public DetectionEngine(JavaPlugin plugin, ConfigurationManager config, PlayerManager players,
-                           EvidenceManager evidence, BaselineManager baselines, ReplayManager replays) {
+                           EvidenceManager evidence, BaselineManager baselines, ReplayManager replays,
+                           AnticheatManager anticheat) {
         this.plugin = plugin;
         this.replays = replays;
+        this.anticheat = anticheat;
         this.config = config;
         this.players = players;
         this.evidence = evidence;
@@ -120,6 +124,7 @@ public class DetectionEngine {
         evidence.record(playerId, type, type.quality() * factor, replayContext, detectedAt)
                 .thenAccept(accepted -> {
                     if (!Boolean.TRUE.equals(accepted) || !plugin.isEnabled()) return;
+                    anticheat.evaluate(players, playerId);
                     Bukkit.getScheduler().runTask(plugin,
                             () -> replays.capture(playerId, type.name(), replayContext, detectedAt));
                 });
