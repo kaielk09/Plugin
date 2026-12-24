@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * accessed only after scheduling back onto the server thread.
  */
 public final class PacketRateListener implements PacketListener, Listener {
-    private static final int WINDOW_MS = 1_000;
+    private static final long WINDOW_MS = 1_000L;
     private static final int RATE_THRESHOLD = 60;
     private static final int REQUIRED_WINDOWS = 3;
 
@@ -42,9 +42,9 @@ public final class PacketRateListener implements PacketListener, Listener {
 
         try {
             WrapperPlayClientPlayerFlying movement = new WrapperPlayClientPlayerFlying(event);
-            var position = movement.getLocation();
 
             if (movement.hasPositionChanged()) {
+                var position = movement.getLocation();
                 double x = position.getX(), y = position.getY(), z = position.getZ();
                 if (isInvalidPosition(x, y, z)) {
                     event.setCancelled(true);
@@ -58,6 +58,7 @@ public final class PacketRateListener implements PacketListener, Listener {
             }
 
             if (movement.hasRotationChanged()) {
+                var position = movement.getLocation();
                 float yaw = position.getYaw(), pitch = position.getPitch();
                 if (isInvalidRotation(yaw, pitch)) {
                     event.setCancelled(true);
@@ -74,12 +75,13 @@ public final class PacketRateListener implements PacketListener, Listener {
             return;
         }
 
-        long now = System.currentTimeMillis();
+        long now = System.nanoTime() / 1_000_000L;
         Window window = windows.computeIfAbsent(uuid, ignored -> new Window(now));
         int rate = -1;
         synchronized (window) {
-            if (now - window.startedAt >= WINDOW_MS) {
-                rate = window.count;
+            long elapsed = now - window.startedAt;
+            if (elapsed >= WINDOW_MS) {
+                rate = packetsPerSecond(window.count, elapsed);
                 window.startedAt = now;
                 window.count = 0;
                 if (rate >= RATE_THRESHOLD) window.highWindows++;
@@ -105,6 +107,12 @@ public final class PacketRateListener implements PacketListener, Listener {
     }
 
     static boolean isRateSuspicious(int packetsPerSecond) { return packetsPerSecond >= RATE_THRESHOLD; }
+
+    /** Normalize packet counts by the real elapsed time instead of assuming exact one-second windows. */
+    static int packetsPerSecond(int packets, long elapsedMillis) {
+        if (packets <= 0 || elapsedMillis <= 0) return 0;
+        return (int) Math.round(packets * 1000.0 / elapsedMillis);
+    }
 
     static boolean isInvalidPosition(double x, double y, double z) {
         return !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
