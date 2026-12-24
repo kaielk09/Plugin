@@ -174,7 +174,7 @@ public final class AnticheatManager {
             case HIGH_ATTACK_RATE, REGULAR_ATTACKS -> "AutoClicker / combat";
             case MULTI_TARGET -> "KillAura / multi-target";
             case AIM_SNAP, AIM_CONSTANT_STEP, AIM_CONSTANT_PITCH_STEP, AIM_LOCK -> "AimAssist";
-            case PLACE_RATE -> "Scaffold / fast placement";
+            case PLACE_RATE, SCAFFOLD_PATTERN -> "Scaffold / fast placement";
             case FAST_INVENTORY, TOTEM_REPLACE_FAST -> "Inventory automation";
             case FAST_BREAK, HIDDEN_ORE_RATIO -> "Mining automation";
             case CRYSTAL_USE_BURST, ANCHOR_USE_BURST, TOTEM_BURST -> "Combat automation";
