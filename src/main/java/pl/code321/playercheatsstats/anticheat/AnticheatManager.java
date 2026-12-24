@@ -6,6 +6,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.configuration.file.YamlConfiguration;
+import pl.code321.playercheatsstats.model.AnomalyType;
+import pl.code321.playercheatsstats.model.Category;
 import pl.code321.playercheatsstats.model.CategoryScore;
 import pl.code321.playercheatsstats.model.ProfileData;
 import pl.code321.playercheatsstats.player.PlayerManager;
@@ -13,44 +15,44 @@ import pl.code321.playercheatsstats.player.PlayerManager;
 import java.io.File;
 import java.io.IOException;
 import java.util.Date;
-import java.util.HashSet;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
-/**
- * Optional automatic punishment layer. Disabled by default and isolated from
- * the passive statistics/evidence pipeline.
- */
+/** Optional automatic punishment layer, isolated from passive statistics and evidence collection. */
 public final class AnticheatManager {
     private final JavaPlugin plugin;
     private final File file;
     private final YamlConfiguration settings;
+    private volatile boolean enabled;
     private final Set<UUID> checksInFlight = ConcurrentHashMap.newKeySet();
     private final Set<UUID> punished = ConcurrentHashMap.newKeySet();
 
     public AnticheatManager(JavaPlugin plugin) {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "anticheat.yml");
-        if (!file.exists()) {
-            plugin.saveResource("anticheat.yml", false);
-        }
+        if (!file.exists()) plugin.saveResource("anticheat.yml", false);
         this.settings = YamlConfiguration.loadConfiguration(file);
+        this.enabled = settings.getBoolean("enabled", false);
     }
 
     public boolean isEnabled() {
-        return settings.getBoolean("enabled", false);
+        return enabled;
     }
 
     public synchronized boolean setEnabled(boolean enabled) {
         settings.set("enabled", enabled);
         try {
             settings.save(file);
+            this.enabled = enabled;
             return true;
         } catch (IOException exception) {
+            settings.set("enabled", this.enabled);
             plugin.getLogger().log(Level.SEVERE, "Could not save anticheat.yml", exception);
-            settings.set("enabled", !enabled);
             return false;
         }
     }
@@ -76,9 +78,24 @@ public final class AnticheatManager {
         int requiredCategories = Math.max(2, settings.getInt("thresholds.independent-categories", 3));
         int categoryScore = settings.getInt("thresholds.category-score", 85);
         int evidencePerCategory = settings.getInt("thresholds.evidence-per-category", 6);
+        long recentWindow = Math.max(60L, settings.getLong("thresholds.recent-window-seconds", 900))
+                * 1000L;
+        long cutoff = System.currentTimeMillis() - recentWindow;
+        Map<Category, Set<AnomalyType>> recentTypes = new EnumMap<>(Category.class);
+        Map<Category, Integer> recentCounts = new EnumMap<>(Category.class);
+        for (var item : profile.evidence()) {
+            if (item.time() < cutoff) continue;
+            recentCounts.merge(item.category(), 1, Integer::sum);
+            recentTypes.computeIfAbsent(item.category(), ignored -> EnumSet.noneOf(AnomalyType.class))
+                    .add(item.type());
+        }
+
+        int distinctTypes = Math.max(2, settings.getInt("thresholds.distinct-types-per-category", 2));
         int qualifying = 0;
         for (CategoryScore category : score.categories().values()) {
-            if (category.score() >= categoryScore && category.evidenceCount() >= evidencePerCategory) {
+            if (category.score() >= categoryScore
+                    && recentCounts.getOrDefault(category.category(), 0) >= evidencePerCategory
+                    && recentTypes.getOrDefault(category.category(), Set.of()).size() >= distinctTypes) {
                 qualifying++;
             }
         }
