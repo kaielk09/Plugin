@@ -137,6 +137,16 @@ public class DetectionEngine {
         if (player != null) replays.recordAiEvent(player.getUniqueId(), type, timestamp);
     }
 
+    /** Called on the server thread after the packet adapter confirms a sustained packet-rate anomaly. */
+    public void packetRateBurst(Player player, int packetsPerSecond) {
+        PlayerState state = state(player);
+        if (state == null || !enabled(Category.MOVEMENT)) return;
+        state.observe(Category.MOVEMENT);
+        flag(player, state, AnomalyType.PACKET_RATE_BURST,
+                "Sustained client movement packet rate: " + packetsPerSecond
+                        + " packets/s across multiple one-second windows; partial Timer signal only");
+    }
+
     public MovementAnalyzer movement() {
         return movement;
     }
