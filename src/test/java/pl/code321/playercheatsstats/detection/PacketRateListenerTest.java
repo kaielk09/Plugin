@@ -14,6 +14,14 @@ class PacketRateListenerTest {
     }
 
     @Test
+    void rejectsNonFiniteOrOutOfRangeRotation() {
+        assertTrue(PacketRateListener.isInvalidRotation(Float.NaN, 0));
+        assertTrue(PacketRateListener.isInvalidRotation(0, Float.POSITIVE_INFINITY));
+        assertTrue(PacketRateListener.isInvalidRotation(0, 90.1f));
+        assertFalse(PacketRateListener.isInvalidRotation(179.9f, -90.0f));
+    }
+
+    @Test
     void packetRateThresholdIsConservative() {
         assertTrue(PacketRateListener.isRateSuspicious(60));
         assertFalse(PacketRateListener.isRateSuspicious(59));
