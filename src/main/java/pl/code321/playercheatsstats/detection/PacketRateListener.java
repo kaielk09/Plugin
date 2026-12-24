@@ -12,7 +12,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Read-only PacketEvents adapter. It records movement packet cadence.
+ * Read-only PacketEvents adapter. It records movement packet cadence and
+ * rejects structurally invalid movement/rotation values.
  * Packet callbacks run on network threads; Bukkit and detection state are
  * accessed only after scheduling back onto the server thread.
  */
@@ -36,27 +37,37 @@ public final class PacketRateListener implements PacketListener {
         UUID uuid = event.getUser().getUUID();
         if (uuid == null) return;
 
-        // Reject only structurally impossible world coordinates immediately.
-        // Ordinary high packet rates are recorded, never cancelled, to avoid punishing lag bursts.
         try {
             WrapperPlayClientPlayerFlying movement = new WrapperPlayClientPlayerFlying(event);
+            var position = movement.getLocation();
+
             if (movement.hasPositionChanged()) {
-                var position = movement.getLocation();
                 double x = position.getX(), y = position.getY(), z = position.getZ();
                 if (isInvalidPosition(x, y, z)) {
                     event.setCancelled(true);
                     Bukkit.getScheduler().runTask(plugin, () -> {
                         if (!plugin.isEnabled()) return;
                         Player player = Bukkit.getPlayer(uuid);
-                        if (player != null && player.isOnline()) {
-                            engine.invalidMovementPacket(player, x, y, z);
-                        }
+                        if (player != null && player.isOnline()) engine.invalidMovementPacket(player, x, y, z);
+                    });
+                    return;
+                }
+            }
+
+            if (movement.hasRotationChanged()) {
+                float yaw = position.getYaw(), pitch = position.getPitch();
+                if (isInvalidRotation(yaw, pitch)) {
+                    event.setCancelled(true);
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!plugin.isEnabled()) return;
+                        Player player = Bukkit.getPlayer(uuid);
+                        if (player != null && player.isOnline()) engine.invalidRotationPacket(player, yaw, pitch);
                     });
                     return;
                 }
             }
         } catch (RuntimeException malformedPacket) {
-            // PacketEvents/server version mismatches must not crash the network thread.
+            // Version mismatches or malformed wrappers must not crash the network thread.
             return;
         }
 
@@ -85,9 +96,7 @@ public final class PacketRateListener implements PacketListener {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!plugin.isEnabled()) return;
                 Player player = Bukkit.getPlayer(uuid);
-                if (player != null && player.isOnline()) {
-                    engine.packetRateBurst(player, observedRate);
-                }
+                if (player != null && player.isOnline()) engine.packetRateBurst(player, observedRate);
             });
         }
     }
@@ -100,9 +109,11 @@ public final class PacketRateListener implements PacketListener {
                 || Math.abs(y) > 2_000_000_000D;
     }
 
-    public void forget(UUID uuid) {
-        windows.remove(uuid);
+    static boolean isInvalidRotation(float yaw, float pitch) {
+        return !Float.isFinite(yaw) || !Float.isFinite(pitch) || pitch < -90.0f || pitch > 90.0f;
     }
+
+    public void forget(UUID uuid) { windows.remove(uuid); }
 
     private static final class Window {
         private long startedAt;
@@ -110,8 +121,6 @@ public final class PacketRateListener implements PacketListener {
         private int highWindows;
         private long cooldownUntil;
 
-        private Window(long startedAt) {
-            this.startedAt = startedAt;
-        }
+        private Window(long startedAt) { this.startedAt = startedAt; }
     }
 }
