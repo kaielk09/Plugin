@@ -36,6 +36,30 @@ public final class PacketRateListener extends PacketListenerAbstract {
         UUID uuid = event.getUser().getUUID();
         if (uuid == null) return;
 
+        // Reject only structurally impossible world coordinates immediately.
+        // Ordinary high packet rates are recorded, never cancelled, to avoid punishing lag bursts.
+        try {
+            WrapperPlayClientPlayerFlying movement = new WrapperPlayClientPlayerFlying(event);
+            if (movement.hasPositionChanged()) {
+                var position = movement.getLocation();
+                double x = position.getX(), y = position.getY(), z = position.getZ();
+                if (isInvalidPosition(x, y, z)) {
+                    event.setCancelled(true);
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!plugin.isEnabled()) return;
+                        Player player = Bukkit.getPlayer(uuid);
+                        if (player != null && player.isOnline()) {
+                            engine.invalidMovementPacket(player, x, y, z);
+                        }
+                    });
+                    return;
+                }
+            }
+        } catch (RuntimeException malformedPacket) {
+            // PacketEvents/server version mismatches must not crash the network thread.
+            return;
+        }
+
         long now = System.currentTimeMillis();
         Window window = windows.computeIfAbsent(uuid, ignored -> new Window(now));
         int rate = -1;
@@ -69,6 +93,12 @@ public final class PacketRateListener extends PacketListenerAbstract {
     }
 
     static boolean isRateSuspicious(int packetsPerSecond) { return packetsPerSecond >= RATE_THRESHOLD; }
+
+    static boolean isInvalidPosition(double x, double y, double z) {
+        return !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+                || Math.abs(x) > 30_000_000D || Math.abs(z) > 30_000_000D
+                || Math.abs(y) > 2_000_000_000D;
+    }
 
     public void forget(UUID uuid) {
         windows.remove(uuid);
