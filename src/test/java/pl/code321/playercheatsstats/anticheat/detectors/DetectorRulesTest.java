@@ -4,8 +4,8 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DetectorRulesTest {
-    @Test void allThirtyRulesAreRegistered() {
-        assertEquals(30, DetectorRegistry.implementationCount());
+    @Test void allThirtyNineRulesAreRegistered() {
+        assertEquals(39, DetectorRegistry.implementationCount());
     }
     @Test void packetPositionAndRotationRejectInvalidValues() {
         assertTrue(PacketPositionCheck.detect(0, 64, 0));
@@ -51,5 +51,25 @@ class DetectorRulesTest {
         assertTrue(NoSwingBreakCheck.detect(300, true));
         assertTrue(ScaffoldPatternCheck.detect(6, 0.1, 6));
         assertTrue(FastTotemCheck.detect(100, 1500));
+    }
+    @Test void advancedPacketAndStateRulesWork() {
+        assertTrue(PacketStateCheck.valid(false, false, false));
+        assertTrue(PacketStateCheck.invalidFiniteState(Double.NaN, 0, 0, 0, 0));
+        assertTrue(PositionDeltaCheck.exceeds(20, 0, 0, 8, 4));
+        assertEquals(5.0, PositionDeltaCheck.horizontal(3, 4), 0.0001);
+        assertTrue(RotationDeltaCheck.exceeds(0, 190, 0, 0, 90, 90));
+        assertEquals(-170f, RotationDeltaCheck.wrap(190), 0.001f);
+        assertTrue(GroundTransitionCheck.suspicious(true, false, 5, 5));
+        assertEquals(0, GroundTransitionCheck.nextMismatchCount(true, true, 4));
+        assertTrue(PacketSequenceCheck.outOfOrder(4, 4));
+        assertTrue(PacketSequenceCheck.gapTooLarge(20, 1, 10));
+        assertTrue(PacketBurstWindowCheck.overloaded(100, 1000, 80));
+        assertEquals(100, PacketBurstWindowCheck.normalizedRate(100, 1000));
+        assertTrue(ActionOrderCheck.attackBeforeSpawn(4, 5));
+        assertTrue(ActionOrderCheck.actionOutsideSession(2, 3, -1));
+        assertTrue(MovementConsistencyCheck.impossibleGroundRise(true, 1, 0.1));
+        assertTrue(MovementConsistencyCheck.stationaryClaimMismatch(1, 0, 0, false));
+        assertTrue(InteractionStateCheck.invalidTargetState(true, false, true));
+        assertTrue(InteractionStateCheck.impossibleReach(5, 4));
     }
 }

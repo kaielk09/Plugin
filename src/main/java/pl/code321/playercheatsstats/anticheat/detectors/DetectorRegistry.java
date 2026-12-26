@@ -49,7 +49,16 @@ public final class DetectorRegistry {
         NoSwingBreakCheck.class,
         ScaffoldPatternCheck.class,
         FastTotemCheck.class,
-        PacketOrderCheck.class
+        PacketOrderCheck.class,
+        PacketStateCheck.class,
+        PositionDeltaCheck.class,
+        RotationDeltaCheck.class,
+        GroundTransitionCheck.class,
+        PacketSequenceCheck.class,
+        PacketBurstWindowCheck.class,
+        ActionOrderCheck.class,
+        MovementConsistencyCheck.class,
+        InteractionStateCheck.class
     );
 
     public static List<Class<?>> implementations() { return IMPLEMENTATIONS; }
