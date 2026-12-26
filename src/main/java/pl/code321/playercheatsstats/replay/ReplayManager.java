@@ -73,7 +73,7 @@ public final class ReplayManager {
         this.retentionMillis = Math.max(1, cfg.getInt("replay.retention-days", 7)) * 86_400_000L;
         this.directory = plugin.getDataFolder().toPath().resolve("replays");
         this.writer = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
-                new ArrayBlockingQueue<>(128), runnable -> {
+                new ArrayBlockingQueue<>(512), runnable -> {
                     Thread thread = new Thread(runnable, "PlayerCHEATSstats-ReplayWriter");
                     thread.setDaemon(true);
                     return thread;
@@ -88,26 +88,31 @@ public final class ReplayManager {
         }
         Bukkit.getScheduler().runTaskTimer(plugin, this::sampleOnlinePlayers,
                 sampleIntervalTicks, sampleIntervalTicks);
+        // Seed the rolling buffer immediately so detections during the first ticks
+        // after startup can still produce a valid one-frame-or-longer replay.
+        sampleOnlinePlayers();
         submitWriteTask(this::trimStorage);
-        plugin.getLogger().info("Dormant replay recorder enabled (snapshots only; no video rendering).");
+        plugin.getLogger().info("Replay recorder enabled: rolling movement snapshots, immediate asynchronous clip saves.");
     }
 
     private void sampleOnlinePlayers() {
         if (!enabled) return;
         long now = System.currentTimeMillis();
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            Location location = player.getLocation();
-            if (location.getWorld() == null) continue;
-            Vector velocity = player.getVelocity();
-            Deque<Frame> frames = history.computeIfAbsent(player.getUniqueId(), ignored -> new ArrayDeque<>());
-            frames.addLast(new Frame(now, location.getWorld().getUID(),
-                    location.getX(), location.getY(), location.getZ(),
-                    location.getYaw(), location.getPitch(),
-                    velocity.getX(), velocity.getY(), velocity.getZ(), player.isOnGround()));
-            while (frames.size() > maxFrames || (!frames.isEmpty()
-                    && now - frames.peekFirst().time() > historyMillis + postRollMillis + 2_000L)) {
-                frames.removeFirst();
-            }
+        for (Player player : Bukkit.getOnlinePlayers()) recordFrame(player, now);
+    }
+
+    private void recordFrame(Player player, long timestamp) {
+        Location location = player.getLocation();
+        if (location.getWorld() == null) return;
+        Vector velocity = player.getVelocity();
+        Deque<Frame> frames = history.computeIfAbsent(player.getUniqueId(), ignored -> new ArrayDeque<>());
+        frames.addLast(new Frame(timestamp, location.getWorld().getUID(),
+                location.getX(), location.getY(), location.getZ(),
+                location.getYaw(), location.getPitch(),
+                velocity.getX(), velocity.getY(), velocity.getZ(), player.isOnGround()));
+        while (frames.size() > maxFrames || (!frames.isEmpty()
+                && timestamp - frames.peekFirst().time() > historyMillis + postRollMillis + 2_000L)) {
+            frames.removeFirst();
         }
     }
 
@@ -127,9 +132,18 @@ public final class ReplayManager {
      */
     public void capture(UUID uuid, String type, String context, long eventTime) {
         if (!enabled || uuid == null) return;
+        if (!Bukkit.isPrimaryThread()) {
+            Bukkit.getScheduler().runTask(plugin, () -> capture(uuid, type, context, eventTime));
+            return;
+        }
         long previous = lastCapture.getOrDefault(uuid, 0L);
         if (eventTime - previous < 2_500L) return;
         lastCapture.put(uuid, eventTime);
+
+        // Add an exact event-time sample as a fallback; a detection must not be lost
+        // because the periodic sampler has not reached its next tick yet.
+        Player player = Bukkit.getPlayer(uuid);
+        if (player != null && player.isOnline()) recordFrame(player, eventTime);
 
         Pending capture = new Pending(uuid, eventTime, safe(type, 80), safe(context, 512));
         pending.computeIfAbsent(uuid, ignored -> new ArrayList<>()).add(capture);
@@ -147,13 +161,26 @@ public final class ReplayManager {
         if (captures.isEmpty()) pending.remove(uuid);
 
         Deque<Frame> source = history.get(uuid);
-        if (source == null || source.isEmpty()) return;
+        if ((source == null || source.isEmpty()) && Bukkit.isPrimaryThread()) {
+            Player online = Bukkit.getPlayer(uuid);
+            if (online != null && online.isOnline()) {
+                recordFrame(online, capture.eventTime());
+                source = history.get(uuid);
+            }
+        }
+        if (source == null || source.isEmpty()) {
+            plugin.getLogger().warning("Replay not saved for " + uuid + ": no movement frames were available.");
+            return;
+        }
         long from = capture.eventTime() - historyMillis;
         long to = capture.eventTime() + postRollMillis;
         List<Frame> snapshot = source.stream()
                 .filter(frame -> frame.time() >= from && frame.time() <= to)
                 .toList();
-        if (snapshot.isEmpty()) return;
+        if (snapshot.isEmpty()) {
+            plugin.getLogger().warning("Replay not saved for " + uuid + ": event-time window contained no frames.");
+            return;
+        }
 
         String filename = uuid + "-" + capture.eventTime() + "-" + capture.type() + ".pcr";
         Path target = directory.resolve(filename);
@@ -200,10 +227,13 @@ public final class ReplayManager {
                 }
             }
             trimStorage();
+            plugin.getLogger().info("Saved replay clip: " + target.getFileName()
+                    + " (" + frames.size() + " frames).");
         } catch (java.nio.file.FileAlreadyExistsException ignored) {
             // A duplicate event must never overwrite an existing replay.
         } catch (IOException error) {
-            plugin.getLogger().warning("Could not save replay clip: " + error.getMessage());
+            plugin.getLogger().log(java.util.logging.Level.WARNING,
+                    "Could not save replay clip " + target.getFileName(), error);
         }
     }
 
@@ -263,7 +293,9 @@ public final class ReplayManager {
         try {
             writer.execute(task);
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
-            plugin.getLogger().warning("Replay writer queue is full; a replay maintenance/save task was skipped.");
+            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                    "Replay writer queue is full; the replay task was rejected. Increase replay capacity or inspect disk I/O.",
+                    rejected);
         }
     }
 
