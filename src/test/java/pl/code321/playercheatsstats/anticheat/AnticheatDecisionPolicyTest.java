@@ -25,6 +25,16 @@ class AnticheatDecisionPolicyTest {
     }
 
     @Test
+    void twoCriticalSignalsFromTheSameTickDoNotImmediatelyBan() {
+        long now = System.currentTimeMillis();
+        ProfileData profile = profile(now, List.of(
+                evidence(now - 100, AnomalyType.HOVER, "hover"),
+                evidence(now - 100, AnomalyType.IMPOSSIBLE_ASCENT, "ascent")));
+
+        assertFalse(AnticheatDecisionPolicy.qualifies(profile, STRICT, now));
+    }
+
+    @Test
     void oneCriticalSignalDoesNotImmediatelyBan() {
         long now = System.currentTimeMillis();
         ProfileData profile = profile(now, List.of(
