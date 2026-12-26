@@ -11,6 +11,10 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.Map;
+import pl.code321.playercheatsstats.anticheat.detectors.PacketPositionCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.PacketRotationCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.PacketRateCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.PacketBurstCheck;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -88,7 +92,7 @@ public final class PacketRateListener implements PacketListener, Listener {
                 window.count = 0;
                 if (rate >= RATE_THRESHOLD) window.highWindows++;
                 else window.highWindows = 0;
-                if (window.highWindows >= REQUIRED_WINDOWS && now >= window.cooldownUntil) {
+                if (PacketBurstCheck.detect(window.highWindows, REQUIRED_WINDOWS) && now >= window.cooldownUntil) {
                     window.highWindows = 0;
                     window.cooldownUntil = now + 15_000L;
                 } else {
@@ -108,7 +112,7 @@ public final class PacketRateListener implements PacketListener, Listener {
         }
     }
 
-    static boolean isRateSuspicious(int packetsPerSecond) { return packetsPerSecond >= RATE_THRESHOLD; }
+    static boolean isRateSuspicious(int packetsPerSecond) { return PacketRateCheck.detect(packetsPerSecond, RATE_THRESHOLD - 1); }
 
     /** Normalize packet counts by the real elapsed time instead of assuming exact one-second windows. */
     static int packetsPerSecond(int packets, long elapsedMillis) {
@@ -117,13 +121,11 @@ public final class PacketRateListener implements PacketListener, Listener {
     }
 
     static boolean isInvalidPosition(double x, double y, double z) {
-        return !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
-                || Math.abs(x) > 30_000_000D || Math.abs(z) > 30_000_000D
-                || Math.abs(y) > 2_000_000_000D;
+        return !PacketPositionCheck.detect(x, y, z);
     }
 
     static boolean isInvalidRotation(float yaw, float pitch) {
-        return !Float.isFinite(yaw) || !Float.isFinite(pitch) || pitch < -90.0f || pitch > 90.0f;
+        return !PacketRotationCheck.detect(yaw, pitch);
     }
 
     public void forget(UUID uuid) { windows.remove(uuid); }

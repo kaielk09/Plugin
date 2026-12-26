@@ -10,6 +10,11 @@ import pl.code321.playercheatsstats.model.AnomalyType;
 import pl.code321.playercheatsstats.model.Category;
 
 import java.util.Locale;
+import pl.code321.playercheatsstats.anticheat.detectors.FarInteractionCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.InteractionRateCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.PlaceRateCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.InventoryRateCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.FastTotemCheck;
 
 public class InteractionAnalyzer {
     private final DetectionEngine engine;
@@ -38,7 +43,7 @@ public class InteractionAnalyzer {
         long now = System.currentTimeMillis();
         state.places.addLast(now);
         PlayerState.trim(state.places, now, 2000);
-        if (state.places.size() > maxPlaces * 2) {
+        if (PlaceRateCheck.detect(state.places.size(), 2, maxPlaces)) {
             engine.flag(player, state, AnomalyType.PLACE_RATE, "Postawiono " + state.places.size() + " bloków w ciągu 2 sekund");
             state.places.clear();
         }
@@ -54,7 +59,7 @@ public class InteractionAnalyzer {
         // Holding the button repeats every 200ms in vanilla, so only faster rhythms are considered.
         if (interval > 20 && interval < 160) {
             PlayerState.push(state.interactIntervals, interval, 40);
-            if (state.interactIntervals.size() == 40 && Stats.variation(state.interactIntervals) < 0.03) {
+            if (InteractionRateCheck.detect(state.interactIntervals.size(), Stats.variation(state.interactIntervals), 20, 160)) {
                 engine.flag(player, state, AnomalyType.REGULAR_INTERACTION, "40 niemal równych odstępów między interakcjami, każdy krótszy niż 160 ms");
                 state.interactIntervals.clear();
             }
@@ -70,7 +75,7 @@ public class InteractionAnalyzer {
         // Measure to the nearest point of the block's collision box, not its centre.
         // Keep latency tolerance bounded; the old fixed +1.8 blocks hid meaningful excess reach.
         double allowed = range + Math.min(rangeTolerance, 0.15 + Math.max(0, player.getPing()) / 500.0);
-        if (distance > allowed) {
+        if (FarInteractionCheck.detect(distance, allowed)) {
             engine.flag(player, state, AnomalyType.FAR_INTERACTION, String.format(Locale.ROOT,
                     "Odległość do najbliższego punktu bloku: %.2f; dozwolony zasięg z tolerancją: %.2f; ping: %d ms; blok: %s", distance, allowed, player.getPing(), block.getType()));
         }
@@ -135,7 +140,8 @@ public class InteractionAnalyzer {
                 || itemMovedToOffhand != Material.TOTEM_OF_UNDYING) return;
         long now = System.currentTimeMillis();
         engine.recordAiEvent(player, AIAnalyzer.EventType.OFFHAND_TOTEM_REPLACED, now);
-        if (!isFastTotemReplacement(now, state.lastTotemPopAt, totemReplaceWindowMs)) return;
+        if (!isFastTotemReplacement(now, state.lastTotemPopAt, totemReplaceWindowMs)
+                || !FastTotemCheck.detect(now - state.lastTotemPopAt, (int) totemReplaceWindowMs)) return;
 
         long elapsed = now - state.lastTotemPopAt;
         state.lastTotemPopAt = 0;
@@ -162,7 +168,7 @@ public class InteractionAnalyzer {
         long now = System.currentTimeMillis();
         state.clicks.addLast(now);
         PlayerState.trim(state.clicks, now, 2000);
-        if (state.clicks.size() > 50) {
+        if (InventoryRateCheck.detect(state.clicks.size(), 2, 25)) {
             engine.flag(player, state, AnomalyType.FAST_INVENTORY, "Wykonano " + state.clicks.size() + " kliknięć w ekwipunku w ciągu 2 sekund");
             state.clicks.clear();
             return true;

@@ -11,6 +11,10 @@ import pl.code321.playercheatsstats.model.AnomalyType;
 import pl.code321.playercheatsstats.model.Category;
 
 import java.util.Locale;
+import pl.code321.playercheatsstats.anticheat.detectors.FlightCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.VerticalMotionCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.MovementSpeedCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.CobwebSpeedCheck;
 
 public class MovementAnalyzer {
     private static final String[] SPECIAL_BLOCKS = {"ICE", "SLIME", "HONEY", "_BED", "SOUL_", "BUBBLE", "WATER",
@@ -79,14 +83,14 @@ public class MovementAnalyzer {
             if (Math.abs(dy) < 0.03) state.hoverTicks++;
             else state.hoverTicks = Math.max(0, state.hoverTicks - 1);
             if (dy > 0) state.airRise += dy;
-            if (state.hoverTicks > 30) {
+            if (FlightCheck.detect(state.hoverTicks, dy, false)) {
                 state.observe(Category.MOVEMENT);
                 engine.flag(player, state, AnomalyType.HOVER, "Brak podparcia i niemal stała wysokość przez " + state.hoverTicks + " pomiarów ruchu");
                 state.hoverTicks = 0;
                 blockMovement = true;
             }
             double allowedRise = 1.6 + amplifier(player, "jump_boost") * 0.9;
-            if (state.airRise > allowedRise + 0.5) {
+            if (VerticalMotionCheck.detect(state.airRise, allowedRise + 0.5)) {
                 state.observe(Category.MOVEMENT);
                 engine.flag(player, state, AnomalyType.IMPOSSIBLE_ASCENT, String.format(Locale.ROOT,
                         "Wzniesienie bez podparcia: %.2f bloku; oczekiwany limit: %.2f bloku", state.airRise, allowedRise));
@@ -110,7 +114,7 @@ public class MovementAnalyzer {
             state.observe(Category.MOVEMENT);
             double speed = state.windowDistance / (elapsed / 1000.0);
             double limit = limit(player);
-            state.fastWindows = speed > limit ? state.fastWindows + 1 : 0;
+            state.fastWindows = MovementSpeedCheck.detect(speed, limit) ? state.fastWindows + 1 : 0;
             if (state.fastWindows >= 2) {
                 engine.flag(player, state, AnomalyType.SPEED_SUSTAINED, String.format(Locale.ROOT,
                         "Prędkość %.1f bloku/s przekracza limit %.1f bloku/s przez 2 kolejne pomiary", speed, limit));
@@ -146,13 +150,13 @@ public class MovementAnalyzer {
         double weavingFactor = amplifier(player, "weaving") > 0 ? 2.0 : 1.0;
         double allowed = maxCobwebSpeed * attributeFactor * weavingFactor;
 
-        if (speed > allowed + 1.5) {
+        if (CobwebSpeedCheck.detect(speed, allowed + 1.5)) {
             engine.flag(player, state, AnomalyType.COBWEB_SPEED, String.format(Locale.ROOT,
                     "[EXTREME_COBWEB] Prędkość %.2f bloku/s wewnątrz pajęczyny; konserwatywny limit: %.2f bloku/s; "
                             + "efekt Weaving: %s", speed, allowed, weavingFactor > 1 ? "tak" : "nie"));
             state.cobwebFastWindows = 0;
         } else {
-            state.cobwebFastWindows = speed > allowed ? state.cobwebFastWindows + 1 : 0;
+            state.cobwebFastWindows = CobwebSpeedCheck.detect(speed, allowed) ? state.cobwebFastWindows + 1 : 0;
             if (state.cobwebFastWindows >= 2) {
                 engine.flag(player, state, AnomalyType.COBWEB_SPEED, String.format(Locale.ROOT,
                         "Prędkość %.2f bloku/s wewnątrz pajęczyny przekracza limit %.2f bloku/s przez 2 pomiary",

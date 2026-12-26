@@ -13,6 +13,11 @@ import pl.code321.playercheatsstats.model.AnomalyType;
 import pl.code321.playercheatsstats.model.Category;
 
 import java.util.Locale;
+import pl.code321.playercheatsstats.anticheat.detectors.AttackRateCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.AttackIntervalCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.MultiTargetCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.ReachCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.OccludedHitCheck;
 
 public class CombatAnalyzer {
     private final DetectionEngine engine;
@@ -34,7 +39,7 @@ public class CombatAnalyzer {
         long now = System.currentTimeMillis();
         state.swings.addLast(now);
         PlayerState.trim(state.swings, now, 3000);
-        if (state.swings.size() > maxCps * 3 && now - state.lastAttack < 3000) {
+        if (AttackRateCheck.detect(state.swings.size(), 3, maxCps) && now - state.lastAttack < 3000) {
             engine.flag(player, state, AnomalyType.HIGH_ATTACK_RATE,
                     "Wykryto " + state.swings.size() + " kliknięć ataku w ciągu 3 sekund");
             state.blockAttacksUntil = now + 1000L;
@@ -56,7 +61,7 @@ public class CombatAnalyzer {
         state.lastAttack = now;
         if (interval > 40 && interval < 1000) {
             PlayerState.push(state.attackIntervals, interval, 30);
-            if (state.attackIntervals.size() == 30 && Stats.variation(state.attackIntervals) < 0.035) {
+            if (AttackIntervalCheck.detect(state.attackIntervals.size(), Stats.variation(state.attackIntervals), 30, 0.035)) {
                 engine.flag(player, state, AnomalyType.REGULAR_ATTACKS, String.format(Locale.ROOT,
                         "30 odstępów między atakami; współczynnik zmienności: %.3f", Stats.variation(state.attackIntervals)));
                 state.attackIntervals.clear();
@@ -69,7 +74,7 @@ public class CombatAnalyzer {
             if (state.recentHits.isEmpty()) state.recentTargets.clear();
             state.recentHits.addLast(now);
             state.recentTargets.add(target.getUniqueId());
-            if (state.recentTargets.size() >= 3) {
+            if (MultiTargetCheck.detect(state.recentTargets.size(), 3)) {
                 engine.flag(player, state, AnomalyType.MULTI_TARGET,
                         "Trafienia w " + state.recentTargets.size() + " różnych graczy w czasie krótszym niż 100 ms");
                 state.recentTargets.clear();
@@ -97,7 +102,7 @@ public class CombatAnalyzer {
         // Latency lets a moving target be further away on the server than on the attacker's screen.
         double allowed = range + reachTolerance + Math.min(0.5, player.getPing() / 500.0)
                 + Math.min(0.5, target.getVelocity().length());
-        if (distance > allowed + extremeReachMargin) {
+        if (ReachCheck.detect(distance, allowed + extremeReachMargin)) {
             // A single hit far beyond even the latency/motion allowance is a critical signal.
             state.reachHits.clear();
             state.reachTarget = null;
@@ -107,7 +112,7 @@ public class CombatAnalyzer {
                     distance, allowed, distance - allowed, player.getPing(),
                     player.getInventory().getItemInMainHand().getType()));
             return true;
-        } else if (distance > allowed) {
+        } else if (ReachCheck.detect(distance, allowed)) {
             if (!target.getUniqueId().equals(state.reachTarget)) {
                 state.reachHits.clear();
                 state.reachTarget = target.getUniqueId();
@@ -142,7 +147,7 @@ public class CombatAnalyzer {
             }
             state.occludedHits.addLast(now);
             PlayerState.trim(state.occludedHits, now, 5000);
-            if (state.occludedHits.size() >= 2) {
+            if (OccludedHitCheck.detect(state.occludedHits.size(), 2)) {
                 engine.flag(player, state, AnomalyType.OCCLUDED_HIT,
                         "Co najmniej 2 zarejestrowane trafienia w tego samego celu bez linii widzenia w 5 s; sprawdź ping i geometrię bloków");
                 state.occludedHits.clear();

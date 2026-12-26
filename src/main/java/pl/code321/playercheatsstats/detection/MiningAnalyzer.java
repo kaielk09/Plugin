@@ -8,6 +8,8 @@ import pl.code321.playercheatsstats.model.AnomalyType;
 import pl.code321.playercheatsstats.model.Category;
 
 import java.util.Locale;
+import pl.code321.playercheatsstats.anticheat.detectors.FastBreakCheck;
+import pl.code321.playercheatsstats.anticheat.detectors.HiddenOreCheck;
 
 public class MiningAnalyzer {
     private static final BlockFace[] FACES = {BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH,
@@ -63,7 +65,7 @@ public class MiningAnalyzer {
             long expected = expectedTicks * 50L;
             long pingTolerance = Math.min(100, Math.max(0, player.getPing()) / 4L);
             long threshold = (long) (expected * 0.5) + pingTolerance;
-            if (taken < threshold) {
+            if (FastBreakCheck.detect(taken, expected, player.getPing())) {
                 boolean extreme = isExtremeFastBreak(expectedTicks, taken, player.getPing());
                 String prefix = extreme ? "[EXTREME_FAST_BREAK] " : "";
                 engine.flag(player, state, AnomalyType.FAST_BREAK, String.format(Locale.ROOT,
@@ -83,7 +85,7 @@ public class MiningAnalyzer {
         }
         if (state.minedStone >= 300) {
             double ratio = state.hiddenOres / (double) state.minedStone;
-            if (ratio > 0.08) {
+            if (HiddenOreCheck.detect(state.minedStone, state.hiddenOres, 0.08)) {
                 engine.flag(player, state, AnomalyType.HIDDEN_ORE_RATIO, String.format(Locale.ROOT,
                         "Ukryte rudy: %d na %d wykopanych bloków (%.1f%%)", state.hiddenOres, state.minedStone, ratio * 100));
             }
