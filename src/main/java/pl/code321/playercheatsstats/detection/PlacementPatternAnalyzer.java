@@ -12,8 +12,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Conservative geometry-based placement signal. It never cancels placement.
- * This is evidence for review, not standalone proof of Scaffold.
+ * Conservative geometry-based Scaffold detector. Repeated high-confidence patterns
+ * are blocked at HIGHEST priority; a single placement is never cancelled.
  */
 public final class PlacementPatternAnalyzer {
     private static final long WINDOW_MS = 4_000L;
@@ -28,10 +28,10 @@ public final class PlacementPatternAnalyzer {
         this.engine = engine;
     }
 
-    public void place(Player player, Block placedBlock) {
+    public boolean place(Player player, Block placedBlock) {
         PlayerState state = engine.state(player);
-        if (state == null || placedBlock == null || !engine.enabled(Category.INTERACTION)) return;
-        if (player.getGameMode() != GameMode.SURVIVAL && player.getGameMode() != GameMode.ADVENTURE) return;
+        if (state == null || placedBlock == null || !engine.enabled(Category.INTERACTION)) return false;
+        if (player.getGameMode() != GameMode.SURVIVAL && player.getGameMode() != GameMode.ADVENTURE) return false;
 
         var velocity = player.getVelocity();
         double horizontalSpeed = Math.hypot(velocity.getX(), velocity.getZ());
@@ -47,7 +47,7 @@ public final class PlacementPatternAnalyzer {
                 : (dx * direction.getX() + dz * direction.getZ())
                     / (horizontalDistance * directionLength);
 
-        if (!isScaffoldLikeGeometry(horizontalSpeed, horizontalDistance, verticalOffset, behindDot)) return;
+        if (!isScaffoldLikeGeometry(horizontalSpeed, horizontalDistance, verticalOffset, behindDot)) return false;
 
         long now = System.currentTimeMillis();
         ArrayDeque<Long> times = recentScaffoldLikePlacements.computeIfAbsent(
@@ -63,7 +63,9 @@ public final class PlacementPatternAnalyzer {
                             + "który może też wystąpić przy legalnym mostkowaniu");
             times.clear();
             cooldownUntil.put(player.getUniqueId(), now + COOLDOWN_MS);
+            return true;
         }
+        return false;
     }
 
     static boolean isScaffoldLikeGeometry(double horizontalSpeed, double horizontalDistance,
