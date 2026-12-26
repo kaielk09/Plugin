@@ -59,6 +59,8 @@ public final class ReplayManager {
     private final Map<UUID, Long> lastCapture = new HashMap<>();
     private final Map<UUID, List<Pending>> pending = new HashMap<>();
     private final ThreadPoolExecutor writer;
+    // Clip discovery and GZIP decoding must never wait behind compression and storage cleanup.
+    private final ThreadPoolExecutor readers;
 
     public ReplayManager(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -75,6 +77,12 @@ public final class ReplayManager {
         this.writer = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
                 new ArrayBlockingQueue<>(128), runnable -> {
                     Thread thread = new Thread(runnable, "PlayerCHEATSstats-ReplayWriter");
+                    thread.setDaemon(true);
+                    return thread;
+                }, new ThreadPoolExecutor.AbortPolicy());
+        this.readers = new ThreadPoolExecutor(2, 2, 0L, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(32), runnable -> {
+                    Thread thread = new Thread(runnable, "PlayerCHEATSstats-ReplayReader");
                     thread.setDaemon(true);
                     return thread;
                 }, new ThreadPoolExecutor.AbortPolicy());
@@ -278,7 +286,7 @@ public final class ReplayManager {
         }
         var result = new java.util.concurrent.CompletableFuture<java.util.Optional<ReplayClip>>();
         try {
-            writer.execute(() -> {
+            readers.execute(() -> {
             try (var files = Files.list(directory)) {
                 String prefix = player + "-";
                 Path nearest = files.filter(path -> path.getFileName().toString().startsWith(prefix)
@@ -331,10 +339,13 @@ public final class ReplayManager {
     public void shutdown() {
         if (!enabled) return;
         for (UUID uuid : new ArrayList<>(pending.keySet())) quit(uuid);
+        readers.shutdown();
         writer.shutdown();
         try {
+            if (!readers.awaitTermination(2, TimeUnit.SECONDS)) readers.shutdownNow();
             if (!writer.awaitTermination(3, TimeUnit.SECONDS)) writer.shutdownNow();
         } catch (InterruptedException interrupted) {
+            readers.shutdownNow();
             writer.shutdownNow();
             Thread.currentThread().interrupt();
         }
