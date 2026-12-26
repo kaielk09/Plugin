@@ -23,7 +23,6 @@ import ac.grim.grimac.utils.nmsutil.StuckSpeed;
 import ac.grim.grimac.utils.team.EntityPredicates;
 import ac.grim.grimac.utils.team.EntityTeam;
 import ac.grim.grimac.utils.team.TeamHandler;
-import ac.grim.grimac.utils.viaversion.ViaVersionUtil;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.attribute.Attributes;
@@ -34,7 +33,6 @@ import com.github.retrooper.packetevents.protocol.potion.PotionTypes;
 import com.github.retrooper.packetevents.protocol.world.states.defaulttags.BlockTags;
 import com.github.retrooper.packetevents.protocol.world.states.type.StateType;
 import com.github.retrooper.packetevents.util.Vector3d;
-import com.viaversion.viaversion.api.Via;
 import lombok.RequiredArgsConstructor;
 
 import java.util.ArrayList;
@@ -47,10 +45,7 @@ public class MovementTicker {
     public static void handleEntityCollisions(GrimPlayer player) {
         // 1.7 and 1.8 do not have player collision
         final boolean serverSupported = PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_9);
-        boolean hasEntityPushing = !(player.getClientVersion().isOlderThan(ClientVersion.V_1_9)
-                // Check that ViaVersion disables all collisions on a 1.8 server for 1.9+ clients
-                || (!serverSupported
-                && (!ViaVersionUtil.isAvailable || Via.getConfig().isPreventCollision())));
+        boolean hasEntityPushing = !(player.getClientVersion().isOlderThan(ClientVersion.V_1_9) || !serverSupported);
         if (!hasEntityPushing) return;
 
         int possibleCollidingEntities = 0;
