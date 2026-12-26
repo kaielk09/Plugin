@@ -11,9 +11,6 @@ repositories {
     maven { url = 'https://repo.papermc.io/repository/maven-public/' }
     maven { url = 'https://repo.codemc.io/repository/maven-releases/' }
     maven { url = 'https://repo.codemc.io/repository/maven-snapshots/' }
-    maven { url = 'https://repo.viaversion.com' }
-    maven { url = 'https://repo.opencollab.dev/maven-releases/' }
-    maven { url = 'https://repo.opencollab.dev/maven-snapshots/' }
     maven { url = 'https://nexus.scarsz.me/content/repositories/releases' }
 }
 
