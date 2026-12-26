@@ -7,35 +7,38 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.configuration.file.YamlConfiguration;
 import pl.code321.playercheatsstats.model.AnomalyType;
-import pl.code321.playercheatsstats.model.Category;
-import pl.code321.playercheatsstats.model.CategoryScore;
-import pl.code321.playercheatsstats.model.ProfileData;
-import pl.code321.playercheatsstats.player.PlayerManager;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.Date;
-import java.util.EnumMap;
-import java.util.EnumSet;
-import java.util.Map;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
-/** Optional automatic punishment layer, isolated from passive statistics and evidence collection. */
+/**
+ * Fast enforcement path. It consumes detector events directly and does not wait
+ * for asynchronous database/profile aggregation before reacting.
+ */
 public final class AnticheatManager {
+    private static final long WINDOW_MILLIS = 10_000L;
+
     private final JavaPlugin plugin;
     private final File file;
     private final YamlConfiguration settings;
+    private final ConcurrentHashMap<UUID, Deque<Signal>> recent = new ConcurrentHashMap<>();
+    private final Set<UUID> punishedThisSession = ConcurrentHashMap.newKeySet();
     private volatile boolean enabled;
-    private final Set<UUID> checksInFlight = ConcurrentHashMap.newKeySet();
-    private final Set<UUID> punished = ConcurrentHashMap.newKeySet();
 
     public AnticheatManager(JavaPlugin plugin) {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "anticheat.yml");
-        if (!file.exists()) plugin.saveResource("anticheat.yml", false);
+        if (!file.exists()) {
+            plugin.saveResource("anticheat.yml", false);
+        }
         this.settings = YamlConfiguration.loadConfiguration(file);
         this.enabled = settings.getBoolean("enabled", false);
     }
@@ -57,72 +60,77 @@ public final class AnticheatManager {
         }
     }
 
-    public void evaluate(PlayerManager players, UUID uuid) {
-        if (!isEnabled() || !checksInFlight.add(uuid)) return;
-        players.load(uuid).whenComplete((optional, error) -> {
-            checksInFlight.remove(uuid);
-            if (error != null || optional == null || optional.isEmpty() || !plugin.isEnabled()) return;
-            ProfileData profile = optional.get();
-            if (!qualifies(profile)) return;
-            Bukkit.getScheduler().runTask(plugin, () -> punishIfStillEligible(profile));
-        });
-    }
-
-    private boolean qualifies(ProfileData profile) {
-        if (profile == null || !isEnabled()) return false;
-        var score = profile.score();
-        if (score.score() < settings.getInt("thresholds.overall-score", 97)) return false;
-        if (score.confidence() < settings.getInt("thresholds.confidence", 95)) return false;
-        if (score.observations() < settings.getLong("thresholds.minimum-observations", 500)) return false;
-
-        int requiredCategories = Math.max(2, settings.getInt("thresholds.independent-categories", 3));
-        int categoryScore = settings.getInt("thresholds.category-score", 85);
-        int evidencePerCategory = settings.getInt("thresholds.evidence-per-category", 6);
-        long recentWindow = Math.max(60L, settings.getLong("thresholds.recent-window-seconds", 900))
-                * 1000L;
-        long cutoff = System.currentTimeMillis() - recentWindow;
-        Map<Category, Set<AnomalyType>> recentTypes = new EnumMap<>(Category.class);
-        Map<Category, Integer> recentCounts = new EnumMap<>(Category.class);
-        for (var item : profile.evidence()) {
-            if (item.time() < cutoff) continue;
-            recentCounts.merge(item.category(), 1, Integer::sum);
-            recentTypes.computeIfAbsent(item.category(), ignored -> EnumSet.noneOf(AnomalyType.class))
-                    .add(item.type());
+    /**
+     * Called synchronously by the detection engine as soon as a detector fires.
+     * Multiple independent detector types are required to avoid banning for one
+     * noisy check or a single lag spike.
+     */
+    public void recordDetection(Player player, AnomalyType type, String details, long detectedAt) {
+        if (!enabled || player == null || type == null || !player.isOnline()
+                || player.hasPermission("playercheatsstats.anticheat.bypass")) {
+            return;
+        }
+        if (!Bukkit.isPrimaryThread()) {
+            Bukkit.getScheduler().runTask(plugin, () -> recordDetection(player, type, details, detectedAt));
+            return;
         }
 
-        int distinctTypes = Math.max(2, settings.getInt("thresholds.distinct-types-per-category", 2));
-        int qualifying = 0;
-        for (CategoryScore category : score.categories().values()) {
-            if (category.score() >= categoryScore
-                    && recentCounts.getOrDefault(category.category(), 0) >= evidencePerCategory
-                    && recentTypes.getOrDefault(category.category(), Set.of()).size() >= distinctTypes) {
-                qualifying++;
-            }
+        UUID uuid = player.getUniqueId();
+        Deque<Signal> signals = recent.computeIfAbsent(uuid, ignored -> new ArrayDeque<>());
+        while (!signals.isEmpty() && detectedAt - signals.peekFirst().time() > WINDOW_MILLIS) {
+            signals.removeFirst();
         }
-        return qualifying >= requiredCategories;
+        signals.addLast(new Signal(type, detectedAt));
+
+        Set<AnomalyType> distinct = new HashSet<>();
+        int points = 0;
+        for (Signal signal : signals) {
+            distinct.add(signal.type());
+            points += signal.type().severity() >= 0.75 ? 3 : 2;
+        }
+
+        int requiredPoints = Math.max(4, settings.getInt("thresholds.instant-points", 6));
+        int requiredTypes = Math.max(2, settings.getInt("thresholds.instant-distinct-types", 2));
+        if (points >= requiredPoints && distinct.size() >= requiredTypes) {
+            punish(player, distinct, points, details);
+            recent.remove(uuid);
+        }
     }
 
-    private void punishIfStillEligible(ProfileData profile) {
-        UUID uuid = profile.profile().uuid();
-        if (!isEnabled() || punished.contains(uuid)) return;
-        Player player = Bukkit.getPlayer(uuid);
-        if (player == null || !player.isOnline()
-                || player.hasPermission("playercheatsstats.anticheat.bypass")) return;
-        if (!qualifies(profile)) return;
+    private synchronized void punish(Player player, Set<AnomalyType> types, int points, String details) {
+        UUID uuid = player.getUniqueId();
+        if (!enabled || !player.isOnline() || punishedThisSession.contains(uuid)
+                || player.hasPermission("playercheatsstats.anticheat.bypass")) {
+            return;
+        }
 
-        String reason = settings.getString("punishment.reason",
-                "PlayerCHEATSstats Anticheat: repeated high-confidence detections");
-        int days = Math.max(1, settings.getInt("punishment.ban-days", 7));
-        Date expiry = new Date(System.currentTimeMillis() + days * 86_400_000L);
+        int previousBans = settings.getInt("punishment-history." + uuid + ".count", 0);
+        int days = previousBans == 0 ? 7 : previousBans == 1 ? 8 : 20;
+        String reason = settings.getString("punishment.reason", "Cheat");
+        Date expires = new Date(System.currentTimeMillis() + days * 86_400_000L);
+
         try {
-            Bukkit.getBanList(BanList.Type.NAME).addBan(player.getName(), reason, expiry, "PlayerCHEATSstats");
-            punished.add(uuid);
+            Bukkit.getBanList(BanList.Type.NAME).addBan(player.getName(), reason, expires, "PlayerCHEATSstats");
+            settings.set("punishment-history." + uuid + ".count", previousBans + 1);
+            settings.set("punishment-history." + uuid + ".last-name", player.getName());
+            settings.set("punishment-history." + uuid + ".last-ban", System.currentTimeMillis());
+            settings.set("punishment-history." + uuid + ".last-days", days);
+            settings.save(file);
+            punishedThisSession.add(uuid);
             player.kick(Component.text(reason));
-            plugin.getLogger().warning("Anticheat issued a " + days + "-day ban to " + player.getName()
-                    + " (score=" + profile.score().score() + ", confidence="
-                    + profile.score().confidence() + "%).");
-        } catch (RuntimeException exception) {
-            plugin.getLogger().log(Level.SEVERE, "Anticheat could not punish " + player.getName(), exception);
+            plugin.getLogger().warning("Anticheat banned " + player.getName() + " for " + days
+                    + " days; points=" + points + ", checks=" + types + ", details=" + safe(details));
+        } catch (IOException | RuntimeException exception) {
+            plugin.getLogger().log(Level.SEVERE, "Anticheat could not persist or issue a ban for "
+                    + player.getName(), exception);
         }
     }
+
+    private static String safe(String value) {
+        if (value == null) return "";
+        String clean = value.replace('\n', ' ').replace('\r', ' ');
+        return clean.substring(0, Math.min(240, clean.length()));
+    }
+
+    private record Signal(AnomalyType type, long time) {}
 }
