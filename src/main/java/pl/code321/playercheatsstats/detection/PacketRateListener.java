@@ -16,14 +16,16 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Read-only PacketEvents adapter. It records movement packet cadence and
- * rejects structurally invalid movement/rotation values.
+ * rejects structurally invalid movement/rotation values. A Timer-like cadence signal
+ * requires five consecutive elevated one-second windows; it is evidence only, not a
+ * standalone punishment or packet-cancellation rule.
  * Packet callbacks run on network threads; Bukkit and detection state are
  * accessed only after scheduling back onto the server thread.
  */
 public final class PacketRateListener implements PacketListener, Listener {
     private static final long WINDOW_MS = 1_000L;
-    private static final int RATE_THRESHOLD = 40;
-    private static final int REQUIRED_WINDOWS = 3;
+    private static final int RATE_THRESHOLD = 24;
+    private static final int REQUIRED_WINDOWS = 5;
 
     private final JavaPlugin plugin;
     private final DetectionEngine engine;
