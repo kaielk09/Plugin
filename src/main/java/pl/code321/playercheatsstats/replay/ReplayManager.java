@@ -66,7 +66,16 @@ public final class ReplayManager {
         this.enabled = cfg.getBoolean("replay.enabled", true);
         this.sampleIntervalTicks = Math.max(1, Math.min(20, cfg.getInt("replay.sample-interval-ticks", 2)));
         this.historyMillis = Math.max(5, cfg.getInt("replay.history-seconds", 20)) * 1000L;
-        this.postRollMillis = Math.max(0, Math.min(10, cfg.getInt("replay.post-roll-seconds", 3))) * 1000L;
+        int configuredPostRoll = Math.max(0, Math.min(10, cfg.getInt("replay.post-roll-seconds", 0)));
+        // Older defaults used a 3-second delay, which made clips appear missing in the GUI.
+        // Migrate that old default to immediate persistence while preserving other admin values.
+        if (configuredPostRoll == 3) {
+            cfg.set("replay.post-roll-seconds", 0);
+            plugin.saveConfig();
+            configuredPostRoll = 0;
+            plugin.getLogger().info("Migrated replay post-roll to 0 seconds for immediate clip saving.");
+        }
+        this.postRollMillis = configuredPostRoll * 1000L;
         this.maxFrames = Math.max(40, cfg.getInt("replay.max-frames-per-player", 260));
         this.maxClipsPerPlayer = Math.max(1, cfg.getInt("replay.max-clips-per-player", 20));
         this.maxStorageBytes = Math.max(16, cfg.getInt("replay.max-storage-mb", 256)) * 1024L * 1024L;
