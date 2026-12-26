@@ -62,8 +62,9 @@ final class SignalFusion {
 
     private static String domain(String id) {
         return switch (id) {
-            case "AUTOTOTEM", "AUTOCRYSTAL", "AUTOANCHOR" -> "automatyzacja interakcji";
-            case "AUTOCLICKER_TIMING", "INVENTORY_MACRO_TIMING" -> "regularność wejścia";
+            case "AUTOTOTEM", "AUTOCRYSTAL", "AUTOANCHOR", "FAST_INTERACTION" -> "automatyzacja interakcji";
+            case "AUTOCLICKER_TIMING", "INVENTORY_MACRO_TIMING",
+                 "FAST_MINING", "FAST_PLACE" -> "regularność i tempo działań";
             case "MOVEMENT_SPEED_OUTLIER" -> "ruch";
             default -> null;
         };
