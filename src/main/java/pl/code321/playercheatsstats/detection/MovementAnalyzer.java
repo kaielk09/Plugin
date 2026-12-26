@@ -97,7 +97,15 @@ public class MovementAnalyzer {
 
         state.windowDistance += horizontal;
         long elapsed = now - state.windowStart;
-        if (elapsed < 1000) return blockMovement;
+        if (elapsed < 1000) {
+            if (blockMovement) {
+                state.windowDistance = 0;
+                state.windowStart = now;
+                state.fastWindows = 0;
+                state.airRise = 0;
+            }
+            return blockMovement;
+        }
         if (elapsed < 1500) {
             state.observe(Category.MOVEMENT);
             double speed = state.windowDistance / (elapsed / 1000.0);
