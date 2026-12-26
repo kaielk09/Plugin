@@ -15,55 +15,66 @@ class AnticheatDecisionPolicyTest {
             new AnticheatDecisionPolicy.Thresholds(97, 95, 500, 3, 85, 6, 2, 900);
 
     @Test
-    void twoIndependentCriticalSignalsQualifyWithoutHundredsOfObservations() {
+    void twoDifferentProtocolViolationsSeparatedInTimeQualify() {
         long now = System.currentTimeMillis();
         ProfileData profile = profile(now, List.of(
-                evidence(now - 2_000, AnomalyType.HOVER, "sustained hover"),
-                evidence(now - 1_000, AnomalyType.IMPOSSIBLE_ASCENT, "impossible ascent")));
+                evidence(now - 2_000, AnomalyType.INVALID_MOVEMENT_PACKET, "impossible position"),
+                evidence(now - 1_000, AnomalyType.INVALID_ROTATION_PACKET, "impossible rotation")));
 
         assertTrue(AnticheatDecisionPolicy.qualifies(profile, STRICT, now));
     }
 
     @Test
-    void twoCriticalSignalsFromTheSameTickDoNotImmediatelyBan() {
+    void protocolViolationsFromTheSameTickDoNotQualify() {
         long now = System.currentTimeMillis();
         ProfileData profile = profile(now, List.of(
-                evidence(now - 100, AnomalyType.HOVER, "hover"),
-                evidence(now - 100, AnomalyType.IMPOSSIBLE_ASCENT, "ascent")));
+                evidence(now - 100, AnomalyType.INVALID_MOVEMENT_PACKET, "impossible position"),
+                evidence(now - 100, AnomalyType.INVALID_ROTATION_PACKET, "impossible rotation")));
 
         assertFalse(AnticheatDecisionPolicy.qualifies(profile, STRICT, now));
     }
 
     @Test
-    void oneCriticalSignalDoesNotImmediatelyBan() {
+    void movementHeuristicsCannotBypassAggregateEvidenceRequirements() {
         long now = System.currentTimeMillis();
         ProfileData profile = profile(now, List.of(
-                evidence(now - 1_000, AnomalyType.HOVER, "single hover sample")));
+                evidence(now - 2_000, AnomalyType.HOVER, "possible hover"),
+                evidence(now - 1_000, AnomalyType.IMPOSSIBLE_ASCENT, "possible ascent")));
 
         assertFalse(AnticheatDecisionPolicy.qualifies(profile, STRICT, now));
     }
 
     @Test
-    void repeatedSameCriticalSignalNeedsThreeIndependentOccurrences() {
+    void oneProtocolViolationDoesNotImmediatelyBan() {
         long now = System.currentTimeMillis();
-        ProfileData two = profile(now, List.of(
-                evidence(now - 3_000, AnomalyType.INVALID_MOVEMENT_PACKET, "invalid packet"),
-                evidence(now - 2_000, AnomalyType.INVALID_MOVEMENT_PACKET, "invalid packet")));
-        ProfileData three = profile(now, List.of(
+        ProfileData profile = profile(now, List.of(
+                evidence(now - 1_000, AnomalyType.INVALID_MOVEMENT_PACKET, "impossible position")));
+
+        assertFalse(AnticheatDecisionPolicy.qualifies(profile, STRICT, now));
+    }
+
+    @Test
+    void repeatedSameProtocolViolationNeedsThreeOccurrencesAcrossTenSeconds() {
+        long now = System.currentTimeMillis();
+        ProfileData shortBurst = profile(now, List.of(
                 evidence(now - 3_000, AnomalyType.INVALID_MOVEMENT_PACKET, "invalid packet"),
                 evidence(now - 2_000, AnomalyType.INVALID_MOVEMENT_PACKET, "invalid packet"),
                 evidence(now - 1_000, AnomalyType.INVALID_MOVEMENT_PACKET, "invalid packet")));
+        ProfileData sustained = profile(now, List.of(
+                evidence(now - 12_000, AnomalyType.INVALID_MOVEMENT_PACKET, "invalid packet"),
+                evidence(now - 6_000, AnomalyType.INVALID_MOVEMENT_PACKET, "invalid packet"),
+                evidence(now - 1_000, AnomalyType.INVALID_MOVEMENT_PACKET, "invalid packet")));
 
-        assertFalse(AnticheatDecisionPolicy.qualifies(two, STRICT, now));
-        assertTrue(AnticheatDecisionPolicy.qualifies(three, STRICT, now));
+        assertFalse(AnticheatDecisionPolicy.qualifies(shortBurst, STRICT, now));
+        assertTrue(AnticheatDecisionPolicy.qualifies(sustained, STRICT, now));
     }
 
     @Test
-    void staleEvidenceDoesNotQualify() {
+    void staleProtocolEvidenceDoesNotQualify() {
         long now = System.currentTimeMillis();
         ProfileData profile = profile(now, List.of(
-                evidence(now - 3_600_000, AnomalyType.HOVER, "old hover"),
-                evidence(now - 3_500_000, AnomalyType.IMPOSSIBLE_ASCENT, "old ascent")));
+                evidence(now - 3_600_000, AnomalyType.INVALID_MOVEMENT_PACKET, "old position"),
+                evidence(now - 3_500_000, AnomalyType.INVALID_ROTATION_PACKET, "old rotation")));
 
         assertFalse(AnticheatDecisionPolicy.qualifies(profile, STRICT, now));
     }

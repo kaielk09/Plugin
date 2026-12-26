@@ -13,11 +13,18 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Deterministic punishment gate. Repeated high-confidence violations can qualify
- * without waiting for hundreds of unrelated observations; weaker signals still
- * require corroboration from independent categories.
+ * Deterministic punishment gate.
+ *
+ * Ordinary gameplay heuristics must never bypass aggregate evidence requirements.
+ * Only structurally impossible movement/rotation values cancelled at the packet
+ * boundary can use the protocol-violation fast path, and that path still requires
+ * repeated, high-quality evidence separated in time.
  */
 public final class AnticheatDecisionPolicy {
+    private static final long MIN_DISTINCT_PROTOCOL_SEPARATION_MS = 1_000L;
+    private static final long MIN_REPEATED_PROTOCOL_SPAN_MS = 10_000L;
+    private static final double MIN_PROTOCOL_QUALITY = 0.90;
+
     private AnticheatDecisionPolicy() {}
 
     public record Thresholds(int overallScore, int confidence, long minimumObservations,
@@ -32,21 +39,9 @@ public final class AnticheatDecisionPolicy {
                 .filter(item -> item != null && item.time() >= cutoff && item.time() <= now)
                 .toList();
 
-        List<Evidence> critical = recent.stream().filter(AnticheatDecisionPolicy::isCritical).toList();
-        long criticalTypes = critical.stream().map(Evidence::type).distinct().count();
-        boolean independentCriticalChecks = false;
-        for (int i = 0; i < critical.size() && !independentCriticalChecks; i++) {
-            for (int j = i + 1; j < critical.size(); j++) {
-                if (critical.get(i).type() != critical.get(j).type()
-                        && Math.abs(critical.get(i).time() - critical.get(j).time()) >= 1_000L) {
-                    independentCriticalChecks = true;
-                    break;
-                }
-            }
-        }
-        // Two different critical checks must be separated in time; three repeats of one
-        // critical type are also sufficient because each detector has its own cooldown.
-        if (critical.size() >= 2 && (independentCriticalChecks || critical.size() >= 3)) return true;
+        // Never let movement/combat heuristics such as hover, ascent, reach, or
+        // multi-target observations directly issue a ban. They are probabilistic.
+        if (protocolViolationsQualify(recent)) return true;
 
         var score = profile.score();
         if (score.score() < thresholds.overallScore()
@@ -73,18 +68,37 @@ public final class AnticheatDecisionPolicy {
         return qualifyingCategories >= thresholds.independentCategories();
     }
 
-    private static boolean isCritical(Evidence evidence) {
-        return switch (evidence.type()) {
-            case INVALID_MOVEMENT_PACKET, INVALID_ROTATION_PACKET,
-                 HOVER, IMPOSSIBLE_ASCENT, OCCLUDED_HIT, MULTI_TARGET -> true;
-            case REACH -> hasMarker(evidence, "[EXTREME_REACH]");
-            case COBWEB_SPEED -> hasMarker(evidence, "[EXTREME_COBWEB]");
-            case FAST_BREAK -> hasMarker(evidence, "[EXTREME_FAST_BREAK]");
-            default -> false;
-        };
+    private static boolean protocolViolationsQualify(List<Evidence> recent) {
+        List<Evidence> hard = recent.stream()
+                .filter(AnticheatDecisionPolicy::isProtocolViolation)
+                .filter(item -> item.quality() >= MIN_PROTOCOL_QUALITY)
+                .toList();
+        if (hard.size() < 2) return false;
+
+        // Two different impossible packet classes, separated in time, provide
+        // independent protocol evidence. Same-tick paired events are not enough.
+        for (int i = 0; i < hard.size(); i++) {
+            for (int j = i + 1; j < hard.size(); j++) {
+                Evidence first = hard.get(i);
+                Evidence second = hard.get(j);
+                if (first.type() != second.type()
+                        && Math.abs(first.time() - second.time()) >= MIN_DISTINCT_PROTOCOL_SEPARATION_MS) {
+                    return true;
+                }
+            }
+        }
+
+        // Repeated reports of one malformed packet class must span at least ten
+        // seconds. This prevents a short burst or a duplicated callback from
+        // becoming an automatic punishment.
+        if (hard.size() < 3) return false;
+        long earliest = hard.stream().mapToLong(Evidence::time).min().orElse(0L);
+        long latest = hard.stream().mapToLong(Evidence::time).max().orElse(0L);
+        return latest - earliest >= MIN_REPEATED_PROTOCOL_SPAN_MS;
     }
 
-    private static boolean hasMarker(Evidence evidence, String marker) {
-        return evidence.context() != null && evidence.context().startsWith(marker);
+    private static boolean isProtocolViolation(Evidence evidence) {
+        return evidence.type() == AnomalyType.INVALID_MOVEMENT_PACKET
+                || evidence.type() == AnomalyType.INVALID_ROTATION_PACKET;
     }
 }
