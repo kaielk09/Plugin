@@ -31,22 +31,22 @@ public class MovementAnalyzer {
         if (state != null) state.grace(millis);
     }
 
-    public void move(Player player, Location from, Location to) {
+    public boolean move(Player player, Location from, Location to) {
         PlayerState state = engine.state(player);
-        if (state == null || !engine.enabled(Category.MOVEMENT) || from.getWorld() != to.getWorld()) return;
+        if (state == null || !engine.enabled(Category.MOVEMENT) || from.getWorld() != to.getWorld()) return false;
         double dx = to.getX() - from.getX();
         double dy = to.getY() - from.getY();
         double dz = to.getZ() - from.getZ();
         double horizontal = Math.sqrt(dx * dx + dz * dz);
-        if (horizontal == 0 && dy == 0) return;
+        if (horizontal == 0 && dy == 0) return false;
         state.minuteDistance += horizontal;
 
         long now = System.currentTimeMillis();
         if (exemptByMechanics(player)) {
             state.grace(1500);
-            return;
+            return false;
         }
-        if (now < state.graceUntil) return;
+        if (now < state.graceUntil) return false;
 
         int surroundings = surroundings(player);
         boolean supported = (surroundings & 1) != 0;
@@ -60,7 +60,7 @@ public class MovementAnalyzer {
             state.windowStart = now;
             state.fastWindows = 0;
             trackCobwebSpeed(player, state, horizontal, now);
-            return;
+            return false;
         }
         state.cobwebDistance = 0;
         state.cobwebWindowStart = now;
@@ -68,9 +68,10 @@ public class MovementAnalyzer {
 
         if (specialPhysics) {
             state.grace(1500);
-            return;
+            return false;
         }
 
+        boolean blockMovement = false;
         if (supported) {
             state.hoverTicks = 0;
             state.airRise = 0;
@@ -79,20 +80,24 @@ public class MovementAnalyzer {
             else state.hoverTicks = Math.max(0, state.hoverTicks - 1);
             if (dy > 0) state.airRise += dy;
             if (state.hoverTicks > 30) {
+                state.observe(Category.MOVEMENT);
                 engine.flag(player, state, AnomalyType.HOVER, "Brak podparcia i niemal stała wysokość przez " + state.hoverTicks + " pomiarów ruchu");
                 state.hoverTicks = 0;
+                blockMovement = true;
             }
             double allowedRise = 1.6 + amplifier(player, "jump_boost") * 0.9;
             if (state.airRise > allowedRise + 0.5) {
+                state.observe(Category.MOVEMENT);
                 engine.flag(player, state, AnomalyType.IMPOSSIBLE_ASCENT, String.format(Locale.ROOT,
                         "Wzniesienie bez podparcia: %.2f bloku; oczekiwany limit: %.2f bloku", state.airRise, allowedRise));
                 state.airRise = 0;
+                blockMovement = true;
             }
         }
 
         state.windowDistance += horizontal;
         long elapsed = now - state.windowStart;
-        if (elapsed < 1000) return;
+        if (elapsed < 1000) return blockMovement;
         if (elapsed < 1500) {
             state.observe(Category.MOVEMENT);
             double speed = state.windowDistance / (elapsed / 1000.0);
@@ -102,10 +107,16 @@ public class MovementAnalyzer {
                 engine.flag(player, state, AnomalyType.SPEED_SUSTAINED, String.format(Locale.ROOT,
                         "Prędkość %.1f bloku/s przekracza limit %.1f bloku/s przez 2 kolejne pomiary", speed, limit));
                 state.fastWindows = 0;
+                blockMovement = true;
             }
         }
         state.windowStart = now;
         state.windowDistance = 0;
+        if (blockMovement) {
+            state.fastWindows = 0;
+            state.airRise = 0;
+        }
+        return blockMovement;
     }
 
     private void trackCobwebSpeed(Player player, PlayerState state, double horizontal, long now) {
