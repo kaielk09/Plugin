@@ -36,10 +36,14 @@ public class PcsCommand implements TabExecutor {
         if (args.length == 2 && isAnticheatSubcommand(args[0])) {
             if (!sender.hasPermission("playercheatsstats.anticheat")) {
                 config.send(sender, "no-permission");
+            } else if (args[1].equalsIgnoreCase("status")) {
+                sender.sendMessage("PlayerCHEATSStats AntiCheat: " + (anticheat.isEnabled() ? "ON" : "OFF"));
             } else if (args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("off")) {
                 boolean enabled = args[1].equalsIgnoreCase("on");
                 if (anticheat.setEnabled(enabled)) {
                     config.send(sender, enabled ? "anticheat-enabled" : "anticheat-disabled");
+                    if (enabled) Bukkit.getOnlinePlayers().forEach(player ->
+                            anticheat.evaluate(players, player.getUniqueId()));
                 } else {
                     config.send(sender, "anticheat-save-error");
                 }
@@ -101,7 +105,7 @@ public class PcsCommand implements TabExecutor {
         }
         if (args.length == 2 && isAnticheatSubcommand(args[0])
                 && sender.hasPermission("playercheatsstats.anticheat")) {
-            return List.of("on", "off").stream()
+            return List.of("on", "off", "status").stream()
                     .filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         }
         return List.of();
