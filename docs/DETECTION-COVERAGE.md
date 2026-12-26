@@ -23,6 +23,7 @@ The catalogue currently includes more than 50 families across combat, aim, movem
 | Aim | Horizontal and vertical camera snap timing, repeated yaw steps, repeated pitch steps, near-perfect tracking of moving targets | Sensitivity, mouse polling, accessibility devices and skilled play can resemble them. |
 | Interaction | Placement rate, repeated interaction rhythm, block-interaction distance, inventory click rate, repeated behind/below placement geometry while moving | Scaffold geometry is a partial signal; legal bridging can look similar. |
 | Mining | Server-estimated break speed, instant-break decision, hidden-ore ratio | Ore ratios remain weak evidence. |
+| Replay AI | AutoTotem timing, click/inventory rhythm, crystal/anchor bursts, fast mining/placement/interaction bursts, movement outliers | Short bursts and regular rhythms are weak signals; legal building, mining, combat and server conditions can look similar. |
 | Behaviour | Per-player baselines and repetitive activity | New players need sufficient samples. |
 
 ## Important limitations
