@@ -10,13 +10,11 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.Map;
 import pl.code321.playercheatsstats.anticheat.detectors.PacketPositionCheck;
 import pl.code321.playercheatsstats.anticheat.detectors.PacketRotationCheck;
 import pl.code321.playercheatsstats.anticheat.detectors.PacketRateCheck;
 import pl.code321.playercheatsstats.anticheat.detectors.PacketBurstCheck;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Read-only PacketEvents adapter. It records movement packet cadence and
@@ -33,7 +31,7 @@ public final class PacketRateListener implements PacketListener, Listener {
 
     private final JavaPlugin plugin;
     private final DetectionEngine engine;
-    private final Map<UUID, Window> windows = new ConcurrentHashMap<>();
+    private final PacketTelemetry telemetry = new PacketTelemetry(WINDOW_MS, RATE_THRESHOLD, REQUIRED_WINDOWS, 15_000L);
 
     public PacketRateListener(JavaPlugin plugin, DetectionEngine engine) {
         this.plugin = plugin;
@@ -46,12 +44,16 @@ public final class PacketRateListener implements PacketListener, Listener {
         UUID uuid = event.getUser().getUUID();
         if (uuid == null) return;
 
+        boolean hasPosition = false, hasRotation = false;
+        double x = 0, y = 0, z = 0;
+        float yaw = 0, pitch = 0;
         try {
             WrapperPlayClientPlayerFlying movement = new WrapperPlayClientPlayerFlying(event);
 
             if (movement.hasPositionChanged()) {
+                hasPosition = true;
                 var position = movement.getLocation();
-                double x = position.getX(), y = position.getY(), z = position.getZ();
+                x = position.getX(); y = position.getY(); z = position.getZ();
                 if (isInvalidPosition(x, y, z)) {
                     event.setCancelled(true);
                     Bukkit.getScheduler().runTask(plugin, () -> {
@@ -64,8 +66,9 @@ public final class PacketRateListener implements PacketListener, Listener {
             }
 
             if (movement.hasRotationChanged()) {
+                hasRotation = true;
                 var position = movement.getLocation();
-                float yaw = position.getYaw(), pitch = position.getPitch();
+                yaw = position.getYaw(); pitch = position.getPitch();
                 if (isInvalidRotation(yaw, pitch)) {
                     event.setCancelled(true);
                     Bukkit.getScheduler().runTask(plugin, () -> {
@@ -82,32 +85,13 @@ public final class PacketRateListener implements PacketListener, Listener {
         }
 
         long now = System.nanoTime() / 1_000_000L;
-        Window window = windows.computeIfAbsent(uuid, ignored -> new Window(now));
-        int rate = -1;
-        synchronized (window) {
-            long elapsed = now - window.startedAt;
-            if (elapsed >= WINDOW_MS) {
-                rate = packetsPerSecond(window.count, elapsed);
-                window.startedAt = now;
-                window.count = 0;
-                if (rate >= RATE_THRESHOLD) window.highWindows++;
-                else window.highWindows = 0;
-                if (PacketBurstCheck.detect(window.highWindows, REQUIRED_WINDOWS) && now >= window.cooldownUntil) {
-                    window.highWindows = 0;
-                    window.cooldownUntil = now + 15_000L;
-                } else {
-                    rate = -1;
-                }
-            }
-            window.count++;
-        }
-
-        if (rate >= RATE_THRESHOLD) {
-            final int observedRate = rate;
+        PacketTelemetry.Snapshot snapshot = telemetry.record(
+                uuid, now, hasPosition, x, y, z, hasRotation, yaw, pitch);
+        if (snapshot.sustainedBurst()) {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!plugin.isEnabled()) return;
                 Player player = Bukkit.getPlayer(uuid);
-                if (player != null && player.isOnline()) engine.packetRateBurst(player, observedRate);
+                if (player != null && player.isOnline()) engine.packetRateBurst(player, snapshot.packetsPerSecond());
             });
         }
     }
@@ -128,7 +112,7 @@ public final class PacketRateListener implements PacketListener, Listener {
         return !PacketRotationCheck.detect(yaw, pitch);
     }
 
-    public void forget(UUID uuid) { windows.remove(uuid); }
+    public void forget(UUID uuid) { telemetry.forget(uuid); }
 
     /** Keep per-player packet windows bounded when players disconnect. */
     @EventHandler
@@ -136,12 +120,4 @@ public final class PacketRateListener implements PacketListener, Listener {
         forget(event.getPlayer().getUniqueId());
     }
 
-    private static final class Window {
-        private long startedAt;
-        private int count;
-        private int highWindows;
-        private long cooldownUntil;
-
-        private Window(long startedAt) { this.startedAt = startedAt; }
-    }
 }
