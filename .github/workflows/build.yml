@@ -14,7 +14,7 @@ permissions:
 
 # Several rapid source commits should not run competing JAR publishers.
 # The newest commit gets the final build and artifact; this avoids concurrent
-# commits trying to push dist/PlayerCHEATSstats.jar to main at the same time.
+# commits trying to push dist/PlayerCHEATSstats.jar to the same branch at the same time.
 concurrency:
   group: playercheatsstats-build-${{ github.ref }}
   cancel-in-progress: true
@@ -62,7 +62,7 @@ jobs:
           ls -lh dist/PlayerCHEATSstats.jar
 
       - name: Upload JAR as workflow artifact
-        # Pull requests also need a downloadable test JAR; publishing to main stays separate.
+        # Pull requests also receive a downloadable test JAR; push builds publish it to their branch.
         if: always() && steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
@@ -72,8 +72,8 @@ jobs:
             dist/PlayerCHEATSstats.jar
           if-no-files-found: error
 
-      - name: Commit JAR to main branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Commit JAR to current branch
+        if: github.event_name == 'push'
         shell: bash
         run: |
           set -euo pipefail
