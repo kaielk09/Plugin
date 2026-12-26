@@ -124,12 +124,19 @@ public class DetectionEngine {
         UUID playerId = player.getUniqueId();
         long detectedAt = System.currentTimeMillis();
         String replayContext = details + "; " + conditions.describe(player);
+
+        // Start the rolling replay capture immediately on the server thread. Do not
+        // wait for SQLite: database latency must never decide whether evidence is saved.
+        Runnable capture = () -> {
+            if (plugin.isEnabled()) replays.capture(playerId, type.name(), replayContext, detectedAt);
+        };
+        if (Bukkit.isPrimaryThread()) capture.run();
+        else Bukkit.getScheduler().runTask(plugin, capture);
+
         evidence.record(playerId, type, type.quality() * factor, replayContext, detectedAt)
                 .thenAccept(accepted -> {
                     if (!Boolean.TRUE.equals(accepted) || !plugin.isEnabled()) return;
                     anticheat.evaluate(players, playerId);
-                    Bukkit.getScheduler().runTask(plugin,
-                            () -> replays.capture(playerId, type.name(), replayContext, detectedAt));
                 });
     }
 
