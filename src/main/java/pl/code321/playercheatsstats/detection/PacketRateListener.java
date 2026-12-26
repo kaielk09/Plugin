@@ -22,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class PacketRateListener implements PacketListener, Listener {
     private static final long WINDOW_MS = 1_000L;
-    private static final int RATE_THRESHOLD = 60;
+    private static final int RATE_THRESHOLD = 40;
     private static final int REQUIRED_WINDOWS = 3;
 
     private final JavaPlugin plugin;
