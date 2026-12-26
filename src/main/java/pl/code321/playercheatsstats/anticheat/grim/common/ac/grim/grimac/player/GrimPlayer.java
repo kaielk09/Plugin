@@ -78,6 +78,12 @@ import com.github.retrooper.packetevents.util.Vector3d;
 import com.github.retrooper.packetevents.util.Vector3i;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import com.github.retrooper.packetevents.wrapper.play.server.*;
+import com.viaversion.viaversion.api.Via;
+import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.protocol.Protocol;
+import com.viaversion.viaversion.api.protocol.ProtocolPathEntry;
+import com.viaversion.viaversion.api.protocol.packet.PacketTracker;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import io.github.retrooper.packetevents.adventure.serializer.legacy.LegacyComponentSerializer;
 import io.netty.channel.Channel;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -128,6 +134,7 @@ public class GrimPlayer implements GrimUser {
     public final @NotNull SyncedTags tagManager;
     // End manager like classes
     public @NotNull Vector3dm clientVelocity = new Vector3dm();
+    private @MonotonicNonNull PacketTracker viaPacketTracker;
     public final @NotNull PacketOrderProcessor packetOrderProcessor = new PacketOrderProcessor(this);
     private long transactionPing;
     public long lastTransSent;
@@ -283,6 +290,7 @@ public class GrimPlayer implements GrimUser {
     public final @NotNull ArrayDeque<@NotNull Movement> movementThisTick = new ArrayDeque<>(8);
     public final @NotNull List<@NotNull Movement> finalMovementsThisTick = new ObjectArrayList<>();
     public final @NotNull LongSet visitedBlocks = new LongOpenHashSet();
+    private @MonotonicNonNull UserConnection viaUserConnection;
     public boolean wasLastPredictionCompleteChecked;
     public boolean isJumping;
     public boolean lastJumping;
@@ -441,6 +449,7 @@ public class GrimPlayer implements GrimUser {
 
         if (hasID) {
             // Transactions that we send don't count towards total limit
+            if (viaPacketTracker != null) viaPacketTracker.setIntervalPackets(viaPacketTracker.getIntervalPackets() - 1);
 
             if (skipped > 0 && System.currentTimeMillis() - joinTime > 5000)
                 checkManager.get(TransactionOrder.class).flag("skipped=" + skipped);
@@ -599,6 +608,11 @@ public class GrimPlayer implements GrimUser {
 
         if (!GrimAPI.INSTANCE.getPlayerDataManager().shouldCheck(user)) {
             GrimAPI.INSTANCE.getPlayerDataManager().remove(user);
+        }
+
+        if (viaPacketTracker == null && ViaVersionUtil.isAvailable) {
+            final UserConnection connection = getViaUserConnection();
+            viaPacketTracker = connection != null ? connection.getPacketTracker() : null;
         }
 
         if (this.platformPlayer == null) {
@@ -1127,14 +1141,55 @@ public class GrimPlayer implements GrimUser {
         return new Location(platformPlayer.getWorld(), this.x, this.y, this.z, this.yaw, this.pitch);
     }
 
+    // Looked up on first use, the server can send tags during configuration before pollData's first tick
+    public @Nullable UserConnection getViaUserConnection() {
+        if (this.viaUserConnection == null && ViaVersionUtil.isAvailable) {
+            this.viaUserConnection = Via.getManager().getConnectionManager().getConnectedClient(uuid);
+        }
+        return this.viaUserConnection;
+    }
+
     /** Block type the client mines. Global state IDs are relative to a protocol's palette. */
     public StateType getClientMiningBlockType(WrappedBlockState state) {
         StateType type = state.getType();
         ClientVersion version = getClientVersion();
+        // If client is older than the server, fetch block client actually sees from via
+        // otherwise just return the server-side block (since if client is >= server version the block is guaranteed to exist in client version)
         if (type.isAir() || version.isNewerThanOrEquals(PacketEvents.getAPI().getServerManager().getVersion().toClientVersion())) {
             return type;
         }
-        return WrappedBlockState.getDefaultState(version, type).getType();
+        if (!ViaVersionUtil.isAvailable || getViaUserConnection() == null) {
+            // With translation on a proxy, only types represented in the client registry are known.
+            return WrappedBlockState.getDefaultState(version, type).getType();
+        }
+        // TODO this lazy loads PacketEvents mappings for older versions for clients on versions older than the servers, increasing memory usage
+        //  * its the only thing we use non-native mappings for behind ViaVersion
+        //  * can we translate back "up" to server version and run check against server version to avoid loading older registries?
+        return WrappedBlockState.getByGlobalId(version, getViaTranslatedClientBlockID(state.getGlobalId())).getType();
+    }
+
+    public int getViaTranslatedClientBlockID(int blockStateId) {
+        final UserConnection connection = getViaUserConnection();
+        if (connection == null) {
+            return blockStateId;
+        }
+
+        final ProtocolVersion clientVersion = connection.getProtocolInfo().protocolVersion();
+        final ProtocolVersion serverVersion = connection.getProtocolInfo().serverProtocolVersion();
+
+        final List<ProtocolPathEntry> protocolPath = Via.getManager().getProtocolManager().getProtocolPath(clientVersion, serverVersion);
+        if (protocolPath == null) {
+            return blockStateId;
+        }
+
+        for (int i = protocolPath.size() - 1; i >= 0; i--) {
+            final Protocol<?, ?, ?, ?> protocol = protocolPath.get(i).protocol();
+            if (protocol.getMappingData() != null && protocol.getMappingData().getBlockStateMappings() != null) {
+                blockStateId = protocol.getMappingData().getNewBlockStateId(blockStateId);
+            }
+        }
+
+        return blockStateId;
     }
 
     public double getFluidHeight(FluidTag fluidTag) {
