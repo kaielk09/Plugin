@@ -4,15 +4,15 @@ enabled: false
 
 thresholds:
   # Conservative defaults: a very high score alone is not enough.
-  overall-score: 97
-  confidence: 95
-  minimum-observations: 500
+  overall-score: 92
+  confidence: 90
+  minimum-observations: 150
   independent-categories: 3
-  category-score: 85
-  evidence-per-category: 6
+  category-score: 82
+  evidence-per-category: 4
   distinct-types-per-category: 2
   recent-window-seconds: 900
 
 punishment:
-  ban-days: 7
+  # Escalation is persisted by UUID: first ban 7 days, second 8 days, later bans 20 days.
   reason: "PlayerCHEATSstats Anticheat: repeated high-confidence detections"
