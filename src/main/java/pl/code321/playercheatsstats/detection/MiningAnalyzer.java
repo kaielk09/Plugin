@@ -21,7 +21,7 @@ public class MiningAnalyzer {
 
     public void startDig(Player player, Block block, boolean instaBreak) {
         PlayerState state = engine.state(player);
-        if (state == null) return false;
+        if (state == null) return;
         float speed = block.getBreakSpeed(player);
         state.digBlock = block.getLocation();
         state.digStart = System.currentTimeMillis();
@@ -42,7 +42,7 @@ public class MiningAnalyzer {
 
     public boolean breakBlock(Player player, Block block) {
         PlayerState state = engine.state(player);
-        if (state == null) return;
+        if (state == null) return false;
         state.minuteBreaks++;
         boolean matching = state.digBlock != null && state.digBlock.equals(block.getLocation());
         int expectedTicks = state.digTicks;
