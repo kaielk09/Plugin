@@ -82,7 +82,7 @@ public class BukkitTickEndEvent extends AbstractTickEndEvent implements Listener
             if (player.disableGrim) continue;
             if (player.platformPlayer == null) continue;
             Player p = ((BukkitPlatformPlayer) player.platformPlayer).getNative();
-            if (!Bukkit.isOwnedByCurrentRegion(p)) continue;
+            if (!Bukkit.isOwnedByCurrentRegion(p.getLocation())) continue;
             super.onEndOfTick(player, true);
         }
     }
