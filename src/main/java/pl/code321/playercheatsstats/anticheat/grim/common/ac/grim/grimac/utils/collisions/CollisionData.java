@@ -42,7 +42,6 @@ import com.github.retrooper.packetevents.protocol.world.states.enums.Type;
 import com.github.retrooper.packetevents.protocol.world.states.enums.VerticalDirection;
 import com.github.retrooper.packetevents.protocol.world.states.type.StateType;
 import com.github.retrooper.packetevents.protocol.world.states.type.StateTypes;
-import com.viaversion.viaversion.api.Via;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -541,7 +540,7 @@ public enum CollisionData implements CollisionFactory {
         int layers = data.getLayers();
         if (layers == 1 && version.isNewerThanOrEquals(ClientVersion.V_1_13)) {
             if (PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_13)
-                    || !ViaVersionUtil.isAvailable || !Via.getConfig().isSnowCollisionFix()) {
+                    || !ViaVersionUtil.isAvailable) {
                 return NoCollisionBox.INSTANCE;
             }
 
