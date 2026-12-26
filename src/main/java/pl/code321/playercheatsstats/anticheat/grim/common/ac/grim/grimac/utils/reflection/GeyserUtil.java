@@ -1,19 +1,50 @@
 package ac.grim.grimac.utils.reflection;
 
 import lombok.experimental.UtilityClass;
-import org.geysermc.api.Geyser;
-import org.geysermc.floodgate.api.FloodgateApi;
 
+import java.lang.reflect.Method;
 import java.util.UUID;
 
 @UtilityClass
 public class GeyserUtil {
-    // Floodgate is the authentication system for Geyser on servers that use Geyser as a proxy instead of installing it as a plugin directly on the server
-    private static final boolean floodgate = ReflectionUtils.hasClass("org.geysermc.floodgate.api.FloodgateApi");
-    private static final boolean geyser = ReflectionUtils.hasClass("org.geysermc.api.Geyser");
+    private static final String FLOODGATE_API = "org.geysermc.floodgate.api.FloodgateApi";
+    private static final String GEYSER_API = "org.geysermc.api.Geyser";
 
+    /**
+     * Detects Bedrock players without requiring Geyser/Floodgate as compile-time
+     * dependencies. Both integrations remain optional at runtime.
+     */
     public static boolean isBedrockPlayer(UUID uuid) {
-        return floodgate && FloodgateApi.getInstance().isFloodgatePlayer(uuid)
-                || geyser && Geyser.api().isBedrockPlayer(uuid);
+        if (uuid == null) {
+            return false;
+        }
+
+        if (isFloodgatePlayer(uuid)) {
+            return true;
+        }
+
+        return isGeyserPlayer(uuid);
+    }
+
+    private static boolean isFloodgatePlayer(UUID uuid) {
+        try {
+            Class<?> apiClass = Class.forName(FLOODGATE_API);
+            Object api = apiClass.getMethod("getInstance").invoke(null);
+            Method method = apiClass.getMethod("isFloodgatePlayer", UUID.class);
+            return Boolean.TRUE.equals(method.invoke(api, uuid));
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    private static boolean isGeyserPlayer(UUID uuid) {
+        try {
+            Class<?> apiClass = Class.forName(GEYSER_API);
+            Object api = apiClass.getMethod("api").invoke(null);
+            Method method = api.getClass().getMethod("isBedrockPlayer", UUID.class);
+            return Boolean.TRUE.equals(method.invoke(api, uuid));
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return false;
+        }
     }
 }
