@@ -238,6 +238,33 @@ class AIAnalyzerTest {
     }
 
     @Test
+    void replayFindsFastMiningBurstAsWeakSignal() {
+        var events = new java.util.ArrayList<AIAnalyzer.Event>();
+        for (int i = 0; i < 12; i++) {
+            events.add(new AIAnalyzer.Event(2_000L + i * 100L, AIAnalyzer.EventType.BLOCK_BREAK));
+        }
+        var clip = new pl.code321.playercheatsstats.replay.ReplayClip(
+                java.util.UUID.randomUUID(), 2_000L, "FAST_BREAK", "", List.of(), events);
+        var finding = analyzer.analyzeReplay(clip).findings().stream()
+                .filter(item -> item.patternId().equals("FAST_MINING")).findFirst().orElseThrow();
+        assertEquals(AIAnalyzer.PatternStatus.WEAK_SIGNAL, finding.status());
+    }
+
+    @Test
+    void replayFindsRepeatedPlacementBurstsAsRepeatedSignal() {
+        var events = new java.util.ArrayList<AIAnalyzer.Event>();
+        for (int i = 0; i < 12; i++) {
+            events.add(new AIAnalyzer.Event(2_000L + i * 80L, AIAnalyzer.EventType.BLOCK_PLACE));
+            events.add(new AIAnalyzer.Event(5_000L + i * 80L, AIAnalyzer.EventType.BLOCK_PLACE));
+        }
+        var clip = new pl.code321.playercheatsstats.replay.ReplayClip(
+                java.util.UUID.randomUUID(), 2_000L, "SCAFFOLD_PATTERN", "", List.of(), events);
+        var finding = analyzer.analyzeReplay(clip).findings().stream()
+                .filter(item -> item.patternId().equals("FAST_PLACE")).findFirst().orElseThrow();
+        assertEquals(AIAnalyzer.PatternStatus.REPEATED_SIGNAL, finding.status());
+    }
+
+    @Test
     void replayWithoutEventsDoesNotInventCheatFindings() {
         var clip = new pl.code321.playercheatsstats.replay.ReplayClip(
                 java.util.UUID.randomUUID(), 2_000L, "SPEED_SUSTAINED", "", List.of(), List.of());
