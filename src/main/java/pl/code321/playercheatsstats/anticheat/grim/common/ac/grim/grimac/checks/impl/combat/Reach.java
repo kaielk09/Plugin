@@ -138,10 +138,9 @@ public class Reach extends Check implements PacketReceiveListener {
         boolean clientAttackRangeExists = player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_21_11);
         boolean clientAndServerAgrees = clientAttackRangeExists && ATTACK_RANGE_COMPONENT_EXISTS;
 
+        // ViaVersion is an optional integration and is not bundled with this plugin.
+        // Keep the native Grim reach check active without a compile-time ViaVersion dependency.
         boolean viaVersionAvailable = false;
-        if (USE_1_8_HITBOX_MARGIN && ViaVersionUtil.isAvailable) {
-            viaVersionAvailable = Via.getConfig().getValues().containsKey("use-1_8-hitbox-margin") && Via.getConfig().use1_8HitboxMargin();
-        }
 
         boolean clientAndViaVersion = clientAttackRangeExists && viaVersionAvailable;
         if (clientAndServerAgrees || clientAndViaVersion) {
