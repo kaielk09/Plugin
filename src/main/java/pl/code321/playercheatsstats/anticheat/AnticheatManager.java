@@ -71,13 +71,13 @@ public final class AnticheatManager {
     private boolean qualifies(ProfileData profile) {
         if (profile == null || !isEnabled()) return false;
         var score = profile.score();
-        if (score.score() < settings.getInt("thresholds.overall-score", 97)) return false;
-        if (score.confidence() < settings.getInt("thresholds.confidence", 95)) return false;
-        if (score.observations() < settings.getLong("thresholds.minimum-observations", 500)) return false;
+        if (score.score() < settings.getInt("thresholds.overall-score", 92)) return false;
+        if (score.confidence() < settings.getInt("thresholds.confidence", 90)) return false;
+        if (score.observations() < settings.getLong("thresholds.minimum-observations", 150)) return false;
 
         int requiredCategories = Math.max(2, settings.getInt("thresholds.independent-categories", 3));
-        int categoryScore = settings.getInt("thresholds.category-score", 85);
-        int evidencePerCategory = settings.getInt("thresholds.evidence-per-category", 6);
+        int categoryScore = settings.getInt("thresholds.category-score", 82);
+        int evidencePerCategory = settings.getInt("thresholds.evidence-per-category", 4);
         long recentWindow = Math.max(60L, settings.getLong("thresholds.recent-window-seconds", 900))
                 * 1000L;
         long cutoff = System.currentTimeMillis() - recentWindow;
@@ -112,15 +112,25 @@ public final class AnticheatManager {
 
         String reason = settings.getString("punishment.reason",
                 "PlayerCHEATSstats Anticheat: repeated high-confidence detections");
-        int days = Math.max(1, settings.getInt("punishment.ban-days", 7));
+        String historyPath = "punishment-history." + uuid + ".count";
+        int previousBans = Math.max(0, settings.getInt(historyPath, 0));
+        int days = previousBans == 0 ? 7 : previousBans == 1 ? 8 : 20;
         Date expiry = new Date(System.currentTimeMillis() + days * 86_400_000L);
         try {
             Bukkit.getBanList(BanList.Type.NAME).addBan(player.getName(), reason, expiry, "PlayerCHEATSstats");
+            settings.set(historyPath, previousBans + 1);
+            settings.set("punishment-history." + uuid + ".last-name", player.getName());
+            settings.set("punishment-history." + uuid + ".last-ban", System.currentTimeMillis());
+            try {
+                settings.save(file);
+            } catch (IOException saveError) {
+                plugin.getLogger().log(Level.SEVERE, "Ban was issued, but punishment history could not be saved", saveError);
+            }
             punished.add(uuid);
             player.kick(Component.text(reason));
             plugin.getLogger().warning("Anticheat issued a " + days + "-day ban to " + player.getName()
-                    + " (score=" + profile.score().score() + ", confidence="
-                    + profile.score().confidence() + "%).");
+                    + " (previous bans=" + previousBans + ", score=" + profile.score().score()
+                    + ", confidence=" + profile.score().confidence() + "%).");
         } catch (RuntimeException exception) {
             plugin.getLogger().log(Level.SEVERE, "Anticheat could not punish " + player.getName(), exception);
         }
