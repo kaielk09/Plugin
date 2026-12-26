@@ -200,11 +200,14 @@ public class DetectionListener implements Listener {
         engine.mining().breakBlock(event.getPlayer(), event.getBlock());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
         if (event.getWhoClicked() instanceof Player player) {
             engine.recordAiEvent(player, AIAnalyzer.EventType.INVENTORY_ACTION, System.currentTimeMillis());
-            engine.interaction().inventoryClick(player);
+            if (engine.interaction().inventoryClick(player)) {
+                event.setCancelled(true);
+                return;
+            }
             if (event.getClick() == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND) {
                 engine.recordAiEvent(player, AIAnalyzer.EventType.MANUAL_OFFHAND_SWAP, System.currentTimeMillis());
                 if (event.getCurrentItem() != null) {
