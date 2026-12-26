@@ -32,6 +32,7 @@ public class PlayerState {
     final Deque<Long> recentHits = new ArrayDeque<>();
     final Set<UUID> recentTargets = new HashSet<>();
     long lastAttack;
+    long blockAttacksUntil;
 
     final Deque<Float> yawSteps = new ArrayDeque<>();
     final Deque<Float> pitchSteps = new ArrayDeque<>();
