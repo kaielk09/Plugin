@@ -1,6 +1,6 @@
 # PlayerCHEATSstats — detection coverage and cheat catalogue
 
-PlayerCHEATSstats uses evidence-based analysis. Detection listeners do not cancel gameplay events or alter player movement. An optional, separately disabled-by-default punishment module can issue escalating bans only after multiple independent evidence categories qualify.
+PlayerCHEATSstats uses evidence-based analysis. A small number of high-confidence checks can cancel the specific invalid action (for example, impossible movement packets or extreme reach hits); most statistical signals remain evidence-only. The optional punishment module is disabled by default and requires corroborated evidence.
 
 ## Cheat-family catalogue
 
@@ -32,7 +32,7 @@ The catalogue currently includes more than 50 families across combat, aim, movem
 - AutoCrystal and AutoAnchor: use bursts are measurable; legitimate fast combat can look similar.
 - KillAura, TriggerBot, AutoClicker and AimAssist: attack/camera patterns are partial signals, not proof.
 - NoFall and AntiKnockback: need complete velocity, collision, landing and damage correlation.
-- Timer, Blink, Freecam, Ghost Hand, BadPackets, packet spoofing and inventory protocol exploits: require packet-level observation.
+- Blink, Freecam, Ghost Hand, packet spoofing and inventory protocol exploits: require dedicated packet-level observation. Timer currently has only a conservative sustained movement-packet cadence signal, not full client-tick prediction.
 - Scaffold: a new geometry signal counts repeated placements behind/below a moving player; legitimate bridging can produce the same pattern, so it remains partial evidence. Tower detection remains limited because legal jump-building overlaps it.
 - X-Ray and CaveFinder: discovery ratios are statistical hints only.
 - Generic macros and bots: repetitive actions alone do not prove automation.
@@ -48,10 +48,10 @@ The catalogue currently includes more than 50 families across combat, aim, movem
 
 ## Packet integration
 
-The optional PacketEvents adapter monitors sustained movement-packet cadence and cancels only structurally impossible movement coordinates (non-finite values or beyond hard protocol/world bounds). It requires the separate PacketEvents plugin (2.11.0 or newer; 2.11.0 added Minecraft 1.21.11 support). It records a partial Timer-like signal only after repeated high-rate windows. It does not cancel packets or ban from this signal alone. PacketEvents is a `softdepend`, so the main plugin continues to work without it.
+The optional PacketEvents adapter monitors movement packet cadence and validates movement coordinates and rotations. It cancels structurally impossible values (non-finite values or beyond hard protocol/world bounds) before they reach normal event processing. A Timer-like cadence signal requires five consecutive one-second windows at 24+ movement packets/s; this remains evidence-only and does not directly ban. It requires the separate PacketEvents plugin (2.11.0 or newer; 2.11.0 added Minecraft 1.21.11 support). PacketEvents is a `softdepend`, so the main plugin continues to work without it.
 
-This first packet adapter is not a full packet prediction engine. BadPackets, Blink, Freecam, NoFall, AntiKnockback, and packet-level interaction validation still need dedicated stateful checks and tests.
+This packet adapter is not a full packet prediction engine. BadPackets subtypes, Blink, Freecam, NoFall, AntiKnockback, packet-order validation, and packet-level interaction validation still need dedicated stateful checks and tests.
 
 ## Packet integration roadmap
 
-Packet-level coverage should be implemented as a separate, optional, read-only adapter for the target Paper version. It must observe only the protocol metadata required for detection, must not capture raw keystrokes, and must not cancel or alter gameplay packets. Packet-only catalogue entries remain marked as requiring integration until actual listeners, tests and compatibility checks exist.
+Further packet-level coverage should be implemented as a separate, optional adapter for the target Paper version. It should observe only protocol metadata required for detection, must not capture raw keystrokes, and should cancel packets only for protocol-impossible values with dedicated regression tests. Packet-only catalogue entries remain marked as requiring integration until actual listeners, tests and compatibility checks exist.
