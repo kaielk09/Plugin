@@ -1,7 +1,6 @@
 package ac.grim.grimac.utils.data.tags;
 
 import ac.grim.grimac.player.GrimPlayer;
-import ac.grim.grimac.utils.viaversion.ViaVersionUtil;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
@@ -91,14 +90,9 @@ public final class SyncedTags {
     // (copper chests are chests on 1.21.8). FastBreak checks the block the client sees, climbable gets checked with the servers
     private Collection<StateType> getBlocks(int id) {
         final StateType serverType = StateTypes.getById(VERSION.toClientVersion(), id);
-        if (serverType == null || !ViaVersionUtil.isAvailable || player.getClientVersion().isNewerThanOrEquals(VERSION.toClientVersion())
-                || player.getViaUserConnection() == null) {
-            return Collections.singletonList(serverType);
-        }
-
-        final int serverStateId = WrappedBlockState.getDefaultState(VERSION.toClientVersion(), serverType).getGlobalId();
-        final StateType clientType = WrappedBlockState.getByGlobalId(player.getClientVersion(), player.getViaTranslatedClientBlockID(serverStateId)).getType();
-        return clientType == serverType || clientType == StateTypes.AIR ? Collections.singletonList(serverType) : List.of(serverType, clientType);
+        // ViaVersion translation is an optional integration and is not loaded by this plugin.
+        // Use the server state directly; PacketEvents still handles the client's protocol version.
+        return Collections.singletonList(serverType);
     }
 
     private Collection<Fluid> getFluids(int id) {
