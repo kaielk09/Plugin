@@ -43,6 +43,9 @@ public class InitManager {
                 .addAll(extraLoadableInitables)
                 .build();
 
+        // Only the Grim detection/runtime services are started here. Standalone commands,
+        // update checks, Discord integration and spectate UI are intentionally not part
+        // of PlayerCHEATSStats; its existing GUI and command handlers remain authoritative.
         initializersOnStart = ImmutableList.<StartableInitable>builder()
                 .add(GrimAPI.INSTANCE.getExternalAPI())
                 .add(new PacketManager())
