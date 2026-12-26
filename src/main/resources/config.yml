@@ -14,8 +14,8 @@ replay:
   sample-interval-ticks: 2
   # Amount of movement history kept before a confirmed detection.
   history-seconds: 20
-  # Extra time recorded after the detection before the clip is finalized.
-  post-roll-seconds: 3
+  # Save immediately after the detection; the rolling buffer already contains the pre-event history.
+  post-roll-seconds: 0
   max-frames-per-player: 260
   max-clips-per-player: 20
   retention-days: 7
