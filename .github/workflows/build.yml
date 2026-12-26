@@ -38,7 +38,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.14.6'
 
       - name: Run tests and build shaded JAR
         id: build
@@ -46,7 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if gradle --no-daemon --max-workers=2 test shadowJar; then
+            if gradle --no-daemon --max-workers=2 --stacktrace clean test shadowJar; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
