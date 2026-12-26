@@ -41,10 +41,11 @@ jobs:
           gradle-version: '8.10.2'
 
       - name: Run tests and build shaded JAR
+        id: build
         run: gradle --no-daemon test shadowJar
 
       - name: Prepare JAR for repository
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail
@@ -61,7 +62,8 @@ jobs:
           ls -lh dist/PlayerCHEATSstats.jar
 
       - name: Upload JAR as workflow artifact
-        if: always() && github.event_name != 'pull_request'
+        # Pull requests also need a downloadable test JAR; publishing to main stays separate.
+        if: always() && steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: PlayerCHEATSstats
@@ -71,7 +73,7 @@ jobs:
           if-no-files-found: error
 
       - name: Commit JAR to main branch
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail

@@ -178,6 +178,7 @@ public class DetectionListener implements Listener {
     public void onPlace(BlockPlaceEvent event) {
         engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.BLOCK_PLACE, System.currentTimeMillis());
         engine.interaction().place(event.getPlayer());
+        engine.placement().place(event.getPlayer(), event.getBlockPlaced());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

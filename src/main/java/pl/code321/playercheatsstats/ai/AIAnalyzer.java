@@ -124,6 +124,11 @@ public final class AIAnalyzer {
             findings.add(analyzeActionContext(clip.aiEvents()));
             findings.add(analyzeClickRhythm(clip.aiEvents()));
             findings.add(analyzeInventoryRhythm(clip.aiEvents()));
+            // Additional server-observable automation signals. These remain weak evidence:
+            // efficient legitimate mining/building can produce the same short bursts.
+            findings.add(analyzeBurst(clip.aiEvents(), EventType.BLOCK_BREAK, "FAST_MINING", 12));
+            findings.add(analyzeBurst(clip.aiEvents(), EventType.BLOCK_PLACE, "FAST_PLACE", 12));
+            findings.add(analyzeBurst(clip.aiEvents(), EventType.BLOCK_INTERACTION, "FAST_INTERACTION", 16));
             findings.add(analyzeBurst(clip.aiEvents(), EventType.CRYSTAL_USE, "AUTOCRYSTAL", 8));
             findings.add(analyzeBurst(clip.aiEvents(), EventType.ANCHOR_USE, "AUTOANCHOR", 8));
             findings.add(new CombatPatternAnalyzer().analyze(clip.aiEvents()));

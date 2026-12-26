@@ -4,6 +4,7 @@ main: pl.code321.playercheatsstats.PlayerCheatsStatsPlugin
 api-version: '1.21'
 author: 321 Code Team
 description: Behaviour analysis, evidence panel and optional automatic anticheat punishment.
+softdepend: [packetevents]
 commands:
   playercheatsstats:
     description: Opens the analysis panel of a player

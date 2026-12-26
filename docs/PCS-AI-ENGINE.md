@@ -15,6 +15,14 @@ It analyzes bounded server observations and movement telemetry from the exact se
   It is not proof and is not promoted by timing alone.
 - **AutoCrystal / AutoAnchor bursts:** counts server-observed interactions in short windows.
   Legitimate fast play can produce the same pattern.
+- **Fast mining bursts:** counts block-break events in short windows. Efficient tools, haste,
+  farms and legitimate mining can produce the same pattern; this is review evidence only.
+- **Fast placement bursts:** counts block-place events in short windows. Bridging, building and
+  server mechanics can produce the same pattern; it is not a Scaffold verdict.
+- **Fast interaction bursts:** counts block-interaction events in short windows. Repeated
+  legitimate use can look similar.
+- **Signal fusion:** mining and placement bursts share an action-tempo domain so related
+  signals do not get counted as independent proof.
 - **Movement speed outliers:** compares consecutive replay positions, not velocity impulses.
   It requires a sustained run above a conservative observation threshold. Teleports, world
   changes, large discontinuities, and nearby flight/game-mode/vehicle/riptide exemptions are

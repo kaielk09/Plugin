@@ -30,6 +30,8 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
     private ReplayManager replays;
     private ReportManager reports;
     private AnticheatManager anticheat;
+    // Kept as Object so the plugin can load even when optional PacketEvents is absent.
+    private Object packetEventsBridge;
 
     @Override
     public void onEnable() {
@@ -54,6 +56,7 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
 
         replays = new ReplayManager(this);
         engine = new DetectionEngine(this, config, players, evidence, new BaselineManager(database), replays, anticheat);
+        startOptionalPacketEvents();
         gui = new GuiManager(this, config, players, engine, reports, replays);
         new ApiManager(this, players);
 
@@ -117,8 +120,45 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
         });
     }
 
+    /**
+     * Load the optional PacketEvents adapter only after confirming the dependency is
+     * enabled. Reflection keeps PacketEvents classes out of this plugin's startup
+     * linkage, so servers without PacketEvents can still load the plugin safely.
+     */
+    private void startOptionalPacketEvents() {
+        if (!getServer().getPluginManager().isPluginEnabled("packetevents")) {
+            getLogger().warning("PacketEvents is not installed. Packet-only checks are unavailable; Paper analysis remains active.");
+            return;
+        }
+        try {
+            Class<?> bridgeType = Class.forName(
+                    "pl.code321.playercheatsstats.detection.PacketEventsBridge", true, getClass().getClassLoader());
+            Object bridge = bridgeType.getConstructor(JavaPlugin.class, DetectionEngine.class)
+                    .newInstance(this, engine);
+            bridgeType.getMethod("start").invoke(bridge);
+            packetEventsBridge = bridge;
+            getLogger().info("PacketEvents adapter enabled: validated movement packets and cadence monitoring.");
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            packetEventsBridge = null;
+            getLogger().log(Level.WARNING,
+                    "PacketEvents is present but its adapter could not start; packet-only checks are unavailable.", exception);
+        }
+    }
+
+    private void stopOptionalPacketEvents() {
+        Object bridge = packetEventsBridge;
+        packetEventsBridge = null;
+        if (bridge == null) return;
+        try {
+            bridge.getClass().getMethod("close").invoke(bridge);
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            getLogger().log(Level.WARNING, "Could not stop the optional PacketEvents adapter cleanly.", exception);
+        }
+    }
+
     @Override
     public void onDisable() {
+        stopOptionalPacketEvents();
         if (gui != null) gui.closeAll();
         if (engine != null) engine.shutdown();
         if (replays != null) replays.shutdown();

@@ -39,7 +39,7 @@ public final class CheatCatalog {
         e("timer","Timer",Family.MOVEMENT,Coverage.PACKET_INTEGRATION_REQUIRED,"packet and tick cadence","Bukkit event cadence is insufficient."),
         e("blink","Blink",Family.MOVEMENT,Coverage.PACKET_INTEGRATION_REQUIRED,"movement packet gaps and bursts","Requires packet-level observation."),
         e("desync","Desync",Family.MOVEMENT,Coverage.PACKET_INTEGRATION_REQUIRED,"client/server movement divergence","Requires packet-level state."),
-        e("scaffold","Scaffold",Family.INTERACTION,Coverage.PARTIAL_SIGNAL,"placement rate, face and movement context","Legitimate bridging overlaps."),
+        e("scaffold","Scaffold",Family.INTERACTION,Coverage.PARTIAL_SIGNAL,"repeated block placement behind/below a moving player","Legitimate bridging can produce the same geometry; never use this signal alone for punishment."),
         e("tower","Tower",Family.MOVEMENT,Coverage.PARTIAL_SIGNAL,"vertical placement/movement sequences","Block types and jump mechanics matter."),
         e("fastplace","FastPlace",Family.INTERACTION,Coverage.PARTIAL_SIGNAL,"block placement intervals","Creative mode and server settings matter."),
         e("fastbreak","FastBreak",Family.MINING,Coverage.SIGNAL_ACTIVE,"estimated versus observed break duration","Tool, haste, effects and block state are accounted for."),

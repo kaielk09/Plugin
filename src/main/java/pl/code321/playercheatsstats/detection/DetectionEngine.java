@@ -29,6 +29,7 @@ public class DetectionEngine {
     private final CombatAnalyzer combat;
     private final AimAnalyzer aim;
     private final InteractionAnalyzer interaction;
+    private final PlacementPatternAnalyzer placement;
     private final MiningAnalyzer mining;
     private final BehaviorAnalyzer behavior;
 
@@ -48,6 +49,7 @@ public class DetectionEngine {
         combat = new CombatAnalyzer(this, config);
         aim = new AimAnalyzer(this);
         interaction = new InteractionAnalyzer(this, config);
+        placement = new PlacementPatternAnalyzer(this);
         mining = new MiningAnalyzer(this);
         behavior = new BehaviorAnalyzer(plugin, this, config, baselines);
 
@@ -76,6 +78,7 @@ public class DetectionEngine {
     }
 
     public void quit(UUID uuid) {
+        placement.quit(uuid);
         replays.quit(uuid);
         PlayerState state = states.remove(uuid);
         if (state == null) return;
@@ -134,23 +137,39 @@ public class DetectionEngine {
         if (player != null) replays.recordAiEvent(player.getUniqueId(), type, timestamp);
     }
 
-    public MovementAnalyzer movement() {
-        return movement;
+    /** Called on the server thread after the packet adapter rejects an impossible position. */
+    public void invalidMovementPacket(Player player, double x, double y, double z) {
+        PlayerState state = state(player);
+        if (state == null || !enabled(Category.MOVEMENT)) return;
+        state.observe(Category.MOVEMENT);
+        flag(player, state, AnomalyType.INVALID_MOVEMENT_PACKET,
+                "Cancelled impossible movement coordinates from client packet: "
+                        + x + ", " + y + ", " + z);
     }
 
-    public CombatAnalyzer combat() {
-        return combat;
+    /** Called on the server thread after the packet adapter rejects an impossible rotation. */
+    public void invalidRotationPacket(Player player, float yaw, float pitch) {
+        PlayerState state = state(player);
+        if (state == null || !enabled(Category.MOVEMENT)) return;
+        state.observe(Category.MOVEMENT);
+        flag(player, state, AnomalyType.INVALID_ROTATION_PACKET,
+                "Cancelled impossible client rotation: yaw=" + yaw + ", pitch=" + pitch);
     }
 
-    public AimAnalyzer aim() {
-        return aim;
+    /** Called on the server thread after a sustained packet-rate anomaly. */
+    public void packetRateBurst(Player player, int packetsPerSecond) {
+        PlayerState state = state(player);
+        if (state == null || !enabled(Category.MOVEMENT)) return;
+        state.observe(Category.MOVEMENT);
+        flag(player, state, AnomalyType.PACKET_RATE_BURST,
+                "Sustained client movement packet rate: " + packetsPerSecond
+                        + " packets/s across multiple one-second windows; partial Timer signal only");
     }
 
-    public InteractionAnalyzer interaction() {
-        return interaction;
-    }
-
-    public MiningAnalyzer mining() {
-        return mining;
-    }
+    public MovementAnalyzer movement() { return movement; }
+    public CombatAnalyzer combat() { return combat; }
+    public AimAnalyzer aim() { return aim; }
+    public InteractionAnalyzer interaction() { return interaction; }
+    public MiningAnalyzer mining() { return mining; }
+    public PlacementPatternAnalyzer placement() { return placement; }
 }
