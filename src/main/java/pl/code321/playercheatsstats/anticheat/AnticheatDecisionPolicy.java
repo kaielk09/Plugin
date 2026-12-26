@@ -34,8 +34,19 @@ public final class AnticheatDecisionPolicy {
 
         List<Evidence> critical = recent.stream().filter(AnticheatDecisionPolicy::isCritical).toList();
         long criticalTypes = critical.stream().map(Evidence::type).distinct().count();
-        // Two independent critical checks, or three repeats of one critical check.
-        if (critical.size() >= 2 && (criticalTypes >= 2 || critical.size() >= 3)) return true;
+        boolean independentCriticalChecks = false;
+        for (int i = 0; i < critical.size() && !independentCriticalChecks; i++) {
+            for (int j = i + 1; j < critical.size(); j++) {
+                if (critical.get(i).type() != critical.get(j).type()
+                        && Math.abs(critical.get(i).time() - critical.get(j).time()) >= 1_000L) {
+                    independentCriticalChecks = true;
+                    break;
+                }
+            }
+        }
+        // Two different critical checks must be separated in time; three repeats of one
+        // critical type are also sufficient because each detector has its own cooldown.
+        if (critical.size() >= 2 && (independentCriticalChecks || critical.size() >= 3)) return true;
 
         var score = profile.score();
         if (score.score() < thresholds.overallScore()
