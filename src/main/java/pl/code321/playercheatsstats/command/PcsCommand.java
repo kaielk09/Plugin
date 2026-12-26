@@ -33,7 +33,7 @@ public class PcsCommand implements TabExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 2 && args[0].equalsIgnoreCase("anticheat")) {
+        if (args.length == 2 && isAnticheatSubcommand(args[0])) {
             if (!sender.hasPermission("playercheatsstats.anticheat")) {
                 config.send(sender, "no-permission");
             } else if (args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("off")) {
@@ -79,12 +79,17 @@ public class PcsCommand implements TabExecutor {
         return true;
     }
 
+    private static boolean isAnticheatSubcommand(String value) {
+        return value.equalsIgnoreCase("anticheat") || value.equalsIgnoreCase("antycheat");
+    }
+
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 1) {
             if (sender.hasPermission("playercheatsstats.anticheat")
-                    && "anticheat".startsWith(args[0].toLowerCase(Locale.ROOT))) {
-                return List.of("anticheat");
+                    && ("anticheat".startsWith(args[0].toLowerCase(Locale.ROOT))
+                    || "antycheat".startsWith(args[0].toLowerCase(Locale.ROOT)))) {
+                return List.of("anticheat", "antycheat");
             }
             if (!sender.hasPermission(GuiManager.PERMISSION)) return List.of();
             String prefix = args[0].toLowerCase(Locale.ROOT);
@@ -94,7 +99,7 @@ public class PcsCommand implements TabExecutor {
             return names.stream().filter(n -> n.toLowerCase(Locale.ROOT).startsWith(prefix))
                     .limit(50).toList();
         }
-        if (args.length == 2 && args[0].equalsIgnoreCase("anticheat")
+        if (args.length == 2 && isAnticheatSubcommand(args[0])
                 && sender.hasPermission("playercheatsstats.anticheat")) {
             return List.of("on", "off").stream()
                     .filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
