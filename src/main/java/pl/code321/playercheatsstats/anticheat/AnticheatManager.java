@@ -134,14 +134,15 @@ public final class AnticheatManager {
                 .max(Comparator.comparingDouble(item -> item.impact() > 0 ? item.impact() : item.severity() * item.quality()))
                 .orElse(null);
         String cheatName = primaryEvidence == null ? "Suspicious behavior" : cheatName(primaryEvidence.type());
-        int previousBans = banHistory.getInt("players." + uuid, 0);
+        int previousBans = banHistory.getInt("players." + uuid + ".count", banHistory.getInt("players." + uuid, 0));
         int banNumber = previousBans + 1;
         int days = BanEscalationPolicy.daysForBanNumber(banNumber);
         long detectedAt = primaryEvidence == null ? System.currentTimeMillis() : primaryEvidence.time();
         String detectionDetails = primaryEvidence == null ? "Wykryto podejrzane zachowanie." : primaryEvidence.context();
         String source = settings.getString("punishment.source", BAN_SOURCE);
         String reason = BanMessageFormatter.format(cheatName, detectedAt, days, banNumber, source, detectionDetails);
-        banHistory.set("players." + uuid, banNumber);
+        banHistory.set("players." + uuid, null); // migrate the former scalar counter to a structured record
+        banHistory.set("players." + uuid + ".count", banNumber);
         banHistory.set("players." + uuid + ".last.detected-at", detectedAt);
         banHistory.set("players." + uuid + ".last.cheat", cheatName);
         banHistory.set("players." + uuid + ".last.details", detectionDetails);
@@ -151,7 +152,7 @@ public final class AnticheatManager {
         try {
             banHistory.save(historyFile);
         } catch (IOException exception) {
-            banHistory.set("players." + uuid, previousBans);
+            banHistory.set("players." + uuid + ".count", previousBans);
             plugin.getLogger().log(Level.SEVERE, "Could not persist anticheat ban history; ban cancelled.", exception);
             return;
         }
@@ -162,7 +163,7 @@ public final class AnticheatManager {
                     + "; detection=" + cheatName + ", score=" + profile.score().score()
                     + ", confidence=" + profile.score().confidence() + "%.");
         } catch (RuntimeException exception) {
-            banHistory.set("players." + uuid, previousBans);
+            banHistory.set("players." + uuid + ".count", previousBans);
             try { banHistory.save(historyFile); } catch (IOException rollbackError) { exception.addSuppressed(rollbackError); }
             plugin.getLogger().log(Level.SEVERE, "Anticheat could not punish " + player.getName(), exception);
         }
