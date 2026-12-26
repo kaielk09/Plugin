@@ -121,13 +121,16 @@ public class DetectionEngine {
         UUID playerId = player.getUniqueId();
         long detectedAt = System.currentTimeMillis();
         String replayContext = details + "; " + conditions.describe(player);
-        evidence.record(playerId, type, type.quality() * factor, replayContext, detectedAt)
-                .thenAccept(accepted -> {
-                    if (!Boolean.TRUE.equals(accepted) || !plugin.isEnabled()) return;
-                    anticheat.evaluate(players, playerId);
-                    Bukkit.getScheduler().runTask(plugin,
-                            () -> replays.capture(playerId, type.name(), replayContext, detectedAt));
-                });
+
+        // Enforcement and replay capture start on the detection tick; neither waits
+        // for the asynchronous evidence database cooldown/acceptance callback.
+        anticheat.recordDetection(player, type, replayContext, detectedAt);
+        if (plugin.isEnabled()) {
+            Bukkit.getScheduler().runTask(plugin,
+                    () -> replays.capture(playerId, type.name(), replayContext, detectedAt));
+        }
+
+        evidence.record(playerId, type, type.quality() * factor, replayContext, detectedAt);
     }
 
     public void recordAiEvent(Player player, AIAnalyzer.EventType type, long timestamp) {
