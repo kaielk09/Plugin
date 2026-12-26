@@ -2,7 +2,7 @@ name: Build and publish PlayerCHEATSstats JAR
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
     paths-ignore:
       - 'dist/**'
   pull_request:
@@ -45,7 +45,7 @@ jobs:
         run: gradle --no-daemon test shadowJar
 
       - name: Prepare JAR for repository
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         shell: bash
         run: |
           set -euo pipefail
@@ -84,6 +84,6 @@ jobs:
             echo "The repository JAR is already up to date."
           else
             git commit -m "Build: update PlayerCHEATSstats.jar"
-            git push origin HEAD:main
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 
