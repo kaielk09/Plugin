@@ -33,6 +33,7 @@ public final class AnticheatManager {
     private final YamlConfiguration banHistory;
     private volatile boolean enabled;
     private final Set<UUID> checksInFlight = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> pendingChecks = ConcurrentHashMap.newKeySet();
     private final Set<UUID> punished = ConcurrentHashMap.newKeySet();
 
     public AnticheatManager(JavaPlugin plugin) {
@@ -62,13 +63,24 @@ public final class AnticheatManager {
     }
 
     public void evaluate(PlayerManager players, UUID uuid) {
-        if (!isEnabled() || !checksInFlight.add(uuid)) return;
+        if (!isEnabled()) return;
+        if (!checksInFlight.add(uuid)) {
+            pendingChecks.add(uuid);
+            return;
+        }
         players.load(uuid).whenComplete((optional, error) -> {
             checksInFlight.remove(uuid);
-            if (error != null || optional == null || optional.isEmpty() || !plugin.isEnabled()) return;
-            ProfileData profile = optional.get();
-            if (!qualifies(profile)) return;
-            Bukkit.getScheduler().runTask(plugin, () -> punishIfStillEligible(profile));
+            if (error == null && optional != null && optional.isPresent() && plugin.isEnabled()) {
+                ProfileData profile = optional.get();
+                if (qualifies(profile)) {
+                    Bukkit.getScheduler().runTask(plugin, () -> punishIfStillEligible(profile));
+                }
+            }
+            // Evidence may arrive while a database read is in flight. Do not lose that
+            // trigger: schedule one fresh profile read after the current read completes.
+            if (pendingChecks.remove(uuid) && isEnabled() && plugin.isEnabled()) {
+                evaluate(players, uuid);
+            }
         });
     }
 
