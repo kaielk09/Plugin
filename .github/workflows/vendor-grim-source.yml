@@ -1,0 +1,82 @@
+name: Vendor GrimAC source into PlayerCHEATSStats
+
+on:
+  push:
+    branches:
+      - feature/own-anticheat-core
+    paths:
+      - .github/workflows/vendor-grim-source.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/own-anticheat-core
+          fetch-depth: 0
+
+      - name: Download pinned GrimAC and GrimAPI sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/grim-vendor
+          curl -fL --retry 3 'https://codeload.github.com/GrimAnticheat/Grim/zip/75ee45e631cdf1dc0fe4250d8681b0bcb538e2eb' -o /tmp/grim-vendor/grim.zip
+          curl -fL --retry 3 'https://codeload.github.com/GrimAnticheat/GrimAPI/zip/refs/heads/master' -o /tmp/grim-vendor/grimapi.zip
+          unzip -q /tmp/grim-vendor/grim.zip -d /tmp/grim-vendor
+          unzip -q /tmp/grim-vendor/grimapi.zip -d /tmp/grim-vendor
+          echo "GRIM_DIR=$(find /tmp/grim-vendor -maxdepth 1 -type d -name 'Grim-*' | head -n1)" >> "$GITHUB_ENV"
+          echo "GRIMAPI_DIR=$(find /tmp/grim-vendor -maxdepth 1 -type d -name 'GrimAPI-*' | head -n1)" >> "$GITHUB_ENV"
+
+      - name: Copy all Bukkit and common Java sources and resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$GRIM_DIR/common/src/main/java"
+          test -d "$GRIM_DIR/bukkit/src/main/java"
+          test -d "$GRIMAPI_DIR/src/main/java"
+          ROOT='src/main/java/pl/code321/playercheatsstats/anticheat'
+          RES='src/main/resources/anticheat/vendor'
+          mkdir -p "$ROOT/grim/common" "$ROOT/grim/bukkit" "$ROOT/grimapi"
+          cp -a "$GRIM_DIR/common/src/main/java/." "$ROOT/grim/common/"
+          cp -a "$GRIM_DIR/bukkit/src/main/java/." "$ROOT/grim/bukkit/"
+          cp -a "$GRIMAPI_DIR/src/main/java/." "$ROOT/grimapi/"
+          for module in grim-internal grim-internal-shims grim-bukkit-internal; do
+            if [ -d "$GRIMAPI_DIR/$module/src/main/java" ]; then
+              mkdir -p "$ROOT/grimapi/$module"
+              cp -a "$GRIMAPI_DIR/$module/src/main/java/." "$ROOT/grimapi/$module/"
+            fi
+          done
+          mkdir -p "$RES/grim/common" "$RES/grim/bukkit" "$RES/grimapi"
+          if [ -d "$GRIM_DIR/common/src/main/resources" ]; then cp -a "$GRIM_DIR/common/src/main/resources/." "$RES/grim/common/"; fi
+          if [ -d "$GRIM_DIR/bukkit/src/main/resources" ]; then cp -a "$GRIM_DIR/bukkit/src/main/resources/." "$RES/grim/bukkit/"; fi
+          for module in . grim-internal grim-internal-shims grim-bukkit-internal; do
+            if [ "$module" = "." ]; then base="$GRIMAPI_DIR"; dest="$RES/grimapi"; else base="$GRIMAPI_DIR/$module"; dest="$RES/grimapi/$module"; fi
+            if [ -d "$base/src/main/resources" ]; then mkdir -p "$dest"; cp -a "$base/src/main/resources/." "$dest/"; fi
+          done
+          cp "$GRIM_DIR/LICENSE" "$RES/GRIM-LICENSE.txt"
+          printf '%s\n' \
+            'Vendored upstream sources:' \
+            'GrimAC commit: 75ee45e631cdf1dc0fe4250d8681b0bcb538e2eb' \
+            'GrimAPI: master at workflow execution time (upstream version catalog declares GrimAPI 1.7.0.0)' \
+            'The upstream GPL-3.0-or-later license is included in GRIM-LICENSE.txt.' \
+            'This step vendors sources only; integration with PlayerCHEATSStats lifecycle, PacketEvents version alignment, and ban callbacks is a separate build/integration task.' \
+            > "$RES/VENDOR-INFO.txt"
+
+      - name: Commit vendored source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/main/java/pl/code321/playercheatsstats/anticheat/grim src/main/java/pl/code321/playercheatsstats/anticheat/grimapi src/main/resources/anticheat/vendor
+          if git diff --cached --quiet; then
+            echo 'No source changes to commit.'
+          else
+            git commit -m 'Vendor GrimAC engine sources into anticheat package'
+            git push origin HEAD:feature/own-anticheat-core
+          fi
