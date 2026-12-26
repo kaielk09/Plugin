@@ -56,10 +56,11 @@ public final class PacketRateListener implements PacketListener, Listener {
                 x = position.getX(); y = position.getY(); z = position.getZ();
                 if (isInvalidPosition(x, y, z)) {
                     event.setCancelled(true);
+                    final double invalidX = x, invalidY = y, invalidZ = z;
                     Bukkit.getScheduler().runTask(plugin, () -> {
                         if (!plugin.isEnabled()) return;
                         Player player = Bukkit.getPlayer(uuid);
-                        if (player != null && player.isOnline()) engine.invalidMovementPacket(player, x, y, z);
+                        if (player != null && player.isOnline()) engine.invalidMovementPacket(player, invalidX, invalidY, invalidZ);
                     });
                     return;
                 }
@@ -71,10 +72,11 @@ public final class PacketRateListener implements PacketListener, Listener {
                 yaw = position.getYaw(); pitch = position.getPitch();
                 if (isInvalidRotation(yaw, pitch)) {
                     event.setCancelled(true);
+                    final float invalidYaw = yaw, invalidPitch = pitch;
                     Bukkit.getScheduler().runTask(plugin, () -> {
                         if (!plugin.isEnabled()) return;
                         Player player = Bukkit.getPlayer(uuid);
-                        if (player != null && player.isOnline()) engine.invalidRotationPacket(player, yaw, pitch);
+                        if (player != null && player.isOnline()) engine.invalidRotationPacket(player, invalidYaw, invalidPitch);
                     });
                     return;
                 }
