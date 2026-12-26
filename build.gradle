@@ -62,6 +62,14 @@ java {
     }
 }
 
+sourceSets {
+    main {
+        // GrimAPI ships a compile-time Bukkit Player shim for non-Bukkit platforms.
+        // Do not compile it here: it shadows Paper's real Player API and breaks the plugin.
+        java.exclude 'pl/code321/playercheatsstats/anticheat/grimapi/grim-internal-shims/**'
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 21
