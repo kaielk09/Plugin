@@ -137,8 +137,17 @@ public final class AnticheatManager {
         int previousBans = banHistory.getInt("players." + uuid, 0);
         int banNumber = previousBans + 1;
         int days = BanEscalationPolicy.daysForBanNumber(banNumber);
-        String reason = "Cheat detected: " + cheatName + " | Ban #" + banNumber + " | Duration: " + days + " days";
+        long detectedAt = primaryEvidence == null ? System.currentTimeMillis() : primaryEvidence.time();
+        String detectionDetails = primaryEvidence == null ? "Wykryto podejrzane zachowanie." : primaryEvidence.context();
+        String source = settings.getString("punishment.source", BAN_SOURCE);
+        String reason = BanMessageFormatter.format(cheatName, detectedAt, days, banNumber, source, detectionDetails);
         banHistory.set("players." + uuid, banNumber);
+        banHistory.set("players." + uuid + ".last.detected-at", detectedAt);
+        banHistory.set("players." + uuid + ".last.cheat", cheatName);
+        banHistory.set("players." + uuid + ".last.details", detectionDetails);
+        banHistory.set("players." + uuid + ".last.days", days);
+        banHistory.set("players." + uuid + ".last.source", source);
+        banHistory.set("players." + uuid + ".last.ban-number", banNumber);
         try {
             banHistory.save(historyFile);
         } catch (IOException exception) {
@@ -147,9 +156,9 @@ public final class AnticheatManager {
             return;
         }
         try {
-            player.ban(reason, Duration.ofDays(days), BAN_SOURCE, true);
+            player.ban(reason, Duration.ofDays(days), source, true);
             punished.add(uuid);
-            plugin.getLogger().warning(BAN_SOURCE + " issued ban #" + banNumber + " (" + days + " days) to " + player.getName()
+            plugin.getLogger().warning(source + " issued ban #" + banNumber + " (" + days + " days) to " + player.getName()
                     + "; detection=" + cheatName + ", score=" + profile.score().score()
                     + ", confidence=" + profile.score().confidence() + "%.");
         } catch (RuntimeException exception) {
