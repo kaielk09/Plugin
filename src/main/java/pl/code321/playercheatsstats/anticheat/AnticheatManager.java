@@ -41,6 +41,7 @@ public final class AnticheatManager {
         if (!settingsFile.exists()) plugin.saveResource("anticheat.yml", false);
         this.settings = YamlConfiguration.loadConfiguration(settingsFile);
         this.enabled = settings.getBoolean("enabled", false);
+        migrateLegacyThresholds();
         this.historyFile = new File(plugin.getDataFolder(), "anticheat-bans.yml");
         this.banHistory = YamlConfiguration.loadConfiguration(historyFile);
     }
@@ -71,32 +72,42 @@ public final class AnticheatManager {
         });
     }
 
+    private void migrateLegacyThresholds() {
+        boolean changed = false;
+        changed |= migrateInt("thresholds.overall-score", 97, 75);
+        changed |= migrateInt("thresholds.confidence", 95, 55);
+        changed |= migrateInt("thresholds.minimum-observations", 500, 50);
+        changed |= migrateInt("thresholds.independent-categories", 3, 2);
+        changed |= migrateInt("thresholds.category-score", 85, 65);
+        changed |= migrateInt("thresholds.evidence-per-category", 6, 2);
+        changed |= migrateInt("thresholds.distinct-types-per-category", 2, 1);
+        if (!changed) return;
+        try {
+            settings.save(settingsFile);
+            plugin.getLogger().info("Migrated old anticheat thresholds to the evidence-based defaults.");
+        } catch (IOException exception) {
+            plugin.getLogger().log(Level.WARNING, "Could not save migrated anticheat thresholds.", exception);
+        }
+    }
+
+    private boolean migrateInt(String path, int oldDefault, int newDefault) {
+        if (settings.getInt(path, oldDefault) != oldDefault) return false;
+        settings.set(path, newDefault);
+        return true;
+    }
+
     private boolean qualifies(ProfileData profile) {
         if (profile == null || !isEnabled()) return false;
-        var score = profile.score();
-        if (score.score() < settings.getInt("thresholds.overall-score", 97)) return false;
-        if (score.confidence() < settings.getInt("thresholds.confidence", 95)) return false;
-        if (score.observations() < settings.getLong("thresholds.minimum-observations", 500)) return false;
-        int requiredCategories = Math.max(2, settings.getInt("thresholds.independent-categories", 3));
-        int categoryScore = settings.getInt("thresholds.category-score", 85);
-        int evidencePerCategory = settings.getInt("thresholds.evidence-per-category", 6);
-        long recentWindow = Math.max(60L, settings.getLong("thresholds.recent-window-seconds", 900)) * 1000L;
-        long cutoff = System.currentTimeMillis() - recentWindow;
-        Map<Category, Set<AnomalyType>> recentTypes = new EnumMap<>(Category.class);
-        Map<Category, Integer> recentCounts = new EnumMap<>(Category.class);
-        for (Evidence item : profile.evidence()) {
-            if (item.time() < cutoff) continue;
-            recentCounts.merge(item.category(), 1, Integer::sum);
-            recentTypes.computeIfAbsent(item.category(), ignored -> EnumSet.noneOf(AnomalyType.class)).add(item.type());
-        }
-        int distinctTypes = Math.max(2, settings.getInt("thresholds.distinct-types-per-category", 2));
-        int qualifying = 0;
-        for (CategoryScore category : score.categories().values()) {
-            if (category.score() >= categoryScore
-                    && recentCounts.getOrDefault(category.category(), 0) >= evidencePerCategory
-                    && recentTypes.getOrDefault(category.category(), Set.of()).size() >= distinctTypes) qualifying++;
-        }
-        return qualifying >= requiredCategories;
+        var thresholds = new AnticheatDecisionPolicy.Thresholds(
+                settings.getInt("thresholds.overall-score", 75),
+                settings.getInt("thresholds.confidence", 55),
+                settings.getLong("thresholds.minimum-observations", 50),
+                Math.max(1, settings.getInt("thresholds.independent-categories", 2)),
+                settings.getInt("thresholds.category-score", 65),
+                Math.max(1, settings.getInt("thresholds.evidence-per-category", 2)),
+                Math.max(1, settings.getInt("thresholds.distinct-types-per-category", 1)),
+                Math.max(60L, settings.getLong("thresholds.recent-window-seconds", 900)));
+        return AnticheatDecisionPolicy.qualifies(profile, thresholds, System.currentTimeMillis());
     }
 
     private void punishIfStillEligible(ProfileData profile) {
