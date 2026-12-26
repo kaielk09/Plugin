@@ -1,20 +1,20 @@
 # PlayerCHEATSStats automatic punishment module.
-# Disabled by default. Enable only after testing on your server.
+# Disabled by default. Enable with /pcs anticheat on after reviewing server rules.
 enabled: false
 
 thresholds:
-  # Statistical evidence is intentionally conservative to reduce false bans.
-  overall-score: 97
-  confidence: 95
-  minimum-observations: 500
-  independent-categories: 3
-  category-score: 85
-  evidence-per-category: 6
-  distinct-types-per-category: 2
+  # Repeated critical violations can qualify independently of the aggregate score.
+  # Weaker signals require corroboration from multiple categories.
+  overall-score: 75
+  confidence: 55
+  minimum-observations: 50
+  independent-categories: 2
+  category-score: 65
+  evidence-per-category: 2
+  distinct-types-per-category: 1
   recent-window-seconds: 900
 
 punishment:
-  # Ban duration is managed by BanEscalationPolicy:
   # first ban = 7 days, second = 8 days, third and later = 20 days.
   source: "PlayerCHEATSStats AntiCheat"
-  # The ban history is stored separately in anticheat-bans.yml and keyed by UUID.
+  # Ban history is stored in anticheat-bans.yml and keyed by UUID.
