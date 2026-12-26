@@ -8,7 +8,7 @@ softdepend: [packetevents]
 commands:
   playercheatsstats:
     description: Opens the analysis panel of a player
-    usage: /playerCHEATSstats <nick|anticheat on|off>
+    usage: /playerCHEATSstats <nick|anticheat|antycheat on|off|status>
     aliases: [pcs]
 permissions:
   playercheatsstats.view:
