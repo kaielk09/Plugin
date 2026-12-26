@@ -1,0 +1,5 @@
+Vendored upstream sources:
+GrimAC commit: 75ee45e631cdf1dc0fe4250d8681b0bcb538e2eb
+GrimAPI: master at workflow execution time (upstream version catalog declares GrimAPI 1.7.0.0)
+The upstream GPL-3.0-or-later license is included in GRIM-LICENSE.txt.
+This step vendors sources only; integration with PlayerCHEATSStats lifecycle, PacketEvents version alignment, and ban callbacks is a separate build/integration task.
