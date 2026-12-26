@@ -49,6 +49,11 @@ public final class AnticheatManager {
 
     public boolean isEnabled() { return enabled; }
 
+    /** Clear the per-session duplicate-punishment guard after a player reconnects. */
+    public void onJoin(UUID uuid) {
+        if (uuid != null) punished.remove(uuid);
+    }
+
     public synchronized boolean setEnabled(boolean enabled) {
         settings.set("enabled", enabled);
         try {

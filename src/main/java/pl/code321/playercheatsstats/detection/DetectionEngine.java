@@ -68,6 +68,7 @@ public class DetectionEngine {
     }
 
     public void join(Player player) {
+        anticheat.onJoin(player.getUniqueId());
         long now = System.currentTimeMillis();
         var address = player.getAddress();
         String ip = address == null || address.getAddress() == null ? null : address.getAddress().getHostAddress();
