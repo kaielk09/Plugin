@@ -177,13 +177,11 @@ public class DetectionListener implements Listener {
         engine.interaction().totemSwap(event.getPlayer(), event.getOffHandItem().getType());
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
         engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.BLOCK_PLACE, System.currentTimeMillis());
         engine.interaction().place(event.getPlayer());
-        if (engine.placement().place(event.getPlayer(), event.getBlockPlaced())) {
-            event.setCancelled(true);
-        }
+        engine.placement().place(event.getPlayer(), event.getBlockPlaced());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
