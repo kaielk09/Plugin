@@ -10,7 +10,6 @@ import ac.grim.grimac.command.CloudCommandService;
 import ac.grim.grimac.internal.platform.bukkit.resolver.BukkitResolverRegistrar;
 import ac.grim.grimac.manager.init.Initable;
 import ac.grim.grimac.manager.init.start.ExemptOnlinePlayersOnReload;
-import ac.grim.grimac.manager.init.start.StartableInitable;
 import ac.grim.grimac.platform.api.Platform;
 import ac.grim.grimac.platform.api.PlatformLoader;
 import ac.grim.grimac.platform.api.PlatformServer;
@@ -24,7 +23,6 @@ import ac.grim.grimac.platform.api.scheduler.PlatformScheduler;
 import ac.grim.grimac.platform.api.sender.Sender;
 import ac.grim.grimac.platform.api.sender.SenderFactory;
 import ac.grim.grimac.platform.bukkit.initables.BukkitBStats;
-import ac.grim.grimac.platform.bukkit.initables.BukkitLuckPermsInitable;
 import ac.grim.grimac.platform.bukkit.initables.BukkitTickEndEvent;
 import ac.grim.grimac.platform.bukkit.manager.BukkitItemResetHandler;
 import ac.grim.grimac.platform.bukkit.manager.BukkitMessagePlaceHolderManager;
@@ -35,7 +33,6 @@ import ac.grim.grimac.platform.bukkit.player.BukkitPlatformPlayerFactory;
 import ac.grim.grimac.platform.bukkit.scheduler.bukkit.BukkitPlatformScheduler;
 import ac.grim.grimac.platform.bukkit.scheduler.folia.FoliaPlatformScheduler;
 import ac.grim.grimac.platform.bukkit.sender.BukkitSenderFactory;
-import ac.grim.grimac.platform.bukkit.utils.placeholder.PlaceholderAPIExpansion;
 import ac.grim.grimac.utils.anticheat.LogUtil;
 import ac.grim.grimac.utils.lazy.LazyHolder;
 import com.github.retrooper.packetevents.PacketEventsAPI;
@@ -85,13 +82,7 @@ public final class GrimACBukkitLoaderPlugin extends JavaPlugin implements Platfo
         return new Initable[] {
                 new ExemptOnlinePlayersOnReload(),
                 new BukkitTickEndEvent(),
-                new BukkitBStats(),
-                new BukkitLuckPermsInitable(),
-                (StartableInitable) () -> {
-                    if (BukkitMessagePlaceHolderManager.hasPlaceholderAPI) {
-                        new PlaceholderAPIExpansion().register();
-                    }
-                }
+                new BukkitBStats()
         };
     }
 
