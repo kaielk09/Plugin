@@ -1,18 +1,17 @@
-# Optional automatic punishment module.
-# Keep disabled until the server has been tested with its own players and latency conditions.
+# Optional automatic anticheat enforcement. Disabled by default.
 enabled: false
 
 thresholds:
-  # Conservative defaults: a very high score alone is not enough.
-  overall-score: 97
-  confidence: 95
-  minimum-observations: 500
-  independent-categories: 3
-  category-score: 85
-  evidence-per-category: 6
-  distinct-types-per-category: 2
-  recent-window-seconds: 900
+  # Independent detector signals inside a rolling 10-second window.
+  # A single anomaly never causes an automatic ban.
+  instant-points: 6
+  instant-distinct-types: 2
 
 punishment:
-  ban-days: 7
-  reason: "PlayerCHEATSstats Anticheat: repeated high-confidence detections"
+  reason: "Cheat"
+  # Escalation is persisted per UUID: 7 days, 8 days, then 20 days.
+  first-ban-days: 7
+  second-ban-days: 8
+  repeat-ban-days: 20
+
+# punishment-history is written automatically by the plugin.
