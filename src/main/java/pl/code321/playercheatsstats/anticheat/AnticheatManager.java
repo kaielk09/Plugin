@@ -105,7 +105,11 @@ public final class AnticheatManager {
         }
 
         int previousBans = settings.getInt("punishment-history." + uuid + ".count", 0);
-        int days = previousBans == 0 ? 7 : previousBans == 1 ? 8 : 20;
+        int days = previousBans == 0
+                ? Math.max(1, settings.getInt("punishment.first-ban-days", 7))
+                : previousBans == 1
+                ? Math.max(1, settings.getInt("punishment.second-ban-days", 8))
+                : Math.max(1, settings.getInt("punishment.repeat-ban-days", 20));
         String reason = settings.getString("punishment.reason", "Cheat");
         Date expires = new Date(System.currentTimeMillis() + days * 86_400_000L);
 
