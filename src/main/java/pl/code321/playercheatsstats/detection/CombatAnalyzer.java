@@ -41,13 +41,13 @@ public class CombatAnalyzer {
         }
     }
 
-    public void attack(Player player, Entity target) {
+    public boolean attack(Player player, Entity target) {
         PlayerState state = engine.state(player);
-        if (state == null) return;
+        if (state == null) return false;
         long now = System.currentTimeMillis();
         state.minuteAttacks++;
         engine.aim().attack(player, state, target, now);
-        if (!engine.enabled(Category.COMBAT)) return;
+        if (!engine.enabled(Category.COMBAT)) return false;
         state.observe(Category.COMBAT);
 
         long interval = now - state.lastAttack;
@@ -74,7 +74,7 @@ public class CombatAnalyzer {
             }
         }
 
-        if (player.getGameMode() == GameMode.CREATIVE) return;
+        if (player.getGameMode() == GameMode.CREATIVE) return false;
         Vector eye = player.getEyeLocation().toVector();
         BoundingBox box = target.getBoundingBox();
         Vector closest = new Vector(
@@ -102,6 +102,7 @@ public class CombatAnalyzer {
                             + "przekroczenie: %.2f bloku; ping: %d ms; przedmiot: %s",
                     distance, allowed, distance - allowed, player.getPing(),
                     player.getInventory().getItemInMainHand().getType()));
+            return true;
         } else if (distance > allowed) {
             if (!target.getUniqueId().equals(state.reachTarget)) {
                 state.reachHits.clear();
@@ -116,6 +117,7 @@ public class CombatAnalyzer {
                         distance, allowed, player.getPing()));
                 state.reachHits.clear();
                 state.reachTarget = null;
+                return true;
             }
         } else if (target.getUniqueId().equals(state.reachTarget)) {
             state.reachHits.clear();
@@ -141,6 +143,7 @@ public class CombatAnalyzer {
                         "Co najmniej 2 zarejestrowane trafienia w tego samego celu bez linii widzenia w 5 s; sprawdź ping i geometrię bloków");
                 state.occludedHits.clear();
                 state.occludedTarget = null;
+                return true;
             }
         }
 
@@ -152,5 +155,6 @@ public class CombatAnalyzer {
                         "Kąt między kierunkiem patrzenia a celem: %.0f°; odległość: %.2f bloku", angle, distance));
             }
         }
+        return false;
     }
 }
