@@ -80,3 +80,5 @@ jobs:
             git commit -m 'Vendor GrimAC engine sources into anticheat package'
             git push origin HEAD:feature/own-anticheat-core
           fi
+
+# trigger vendor workflow
