@@ -31,14 +31,17 @@ public class DetectionListener implements Listener {
         engine.quit(event.getPlayer().getUniqueId());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
         if (event instanceof PlayerTeleportEvent) return;
         Player player = event.getPlayer();
         var from = event.getFrom();
         var to = event.getTo();
         engine.aim().rotate(player, from, to);
-        engine.movement().move(player, from, to);
+        if (engine.movement().move(player, from, to)) {
+            event.setCancelled(true);
+            return;
+        }
         PlayerState state = engine.state(player);
         if (state != null && state.minuteViews.size() < 8) {
             state.minuteViews.add(BehaviorAnalyzer.view(to.getYaw(), to.getPitch()));
@@ -113,12 +116,12 @@ public class DetectionListener implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onAttack(EntityDamageByEntityEvent event) {
         if (event.getDamager() instanceof Player player
                 && event.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
             engine.recordAiEvent(player, AIAnalyzer.EventType.ENTITY_ATTACK, System.currentTimeMillis());
-            engine.combat().attack(player, event.getEntity());
+            if (engine.combat().attack(player, event.getEntity())) event.setCancelled(true);
         }
     }
 
