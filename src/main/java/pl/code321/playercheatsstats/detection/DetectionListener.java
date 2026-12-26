@@ -177,11 +177,13 @@ public class DetectionListener implements Listener {
         engine.interaction().totemSwap(event.getPlayer(), event.getOffHandItem().getType());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
         engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.BLOCK_PLACE, System.currentTimeMillis());
         engine.interaction().place(event.getPlayer());
-        engine.placement().place(event.getPlayer(), event.getBlockPlaced());
+        if (engine.placement().place(event.getPlayer(), event.getBlockPlaced())) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -194,10 +196,12 @@ public class DetectionListener implements Listener {
         engine.mining().stopDig(event.getPlayer());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
         engine.recordAiEvent(event.getPlayer(), AIAnalyzer.EventType.BLOCK_BREAK, System.currentTimeMillis());
-        engine.mining().breakBlock(event.getPlayer(), event.getBlock());
+        if (engine.mining().breakBlock(event.getPlayer(), event.getBlock())) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
