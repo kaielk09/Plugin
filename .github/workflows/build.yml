@@ -42,7 +42,20 @@ jobs:
 
       - name: Run tests and build shaded JAR
         id: build
-        run: gradle --no-daemon test shadowJar
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --max-workers=2 test shadowJar; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle dependency/build attempt $attempt failed; retrying after a short delay."
+              sleep $((attempt * 20))
+            fi
+          done
+          echo "Build failed after 3 attempts."
+          exit 1
 
       - name: Prepare JAR for repository
         if: github.event_name == 'push'
