@@ -155,9 +155,9 @@ public class InteractionAnalyzer {
         return lastPop > 0 && elapsed >= 0 && elapsed <= windowMs;
     }
 
-    public void inventoryClick(Player player) {
+    public boolean inventoryClick(Player player) {
         PlayerState state = engine.state(player);
-        if (state == null || !engine.enabled(Category.INTERACTION)) return;
+        if (state == null || !engine.enabled(Category.INTERACTION)) return false;
         state.observe(Category.INTERACTION);
         long now = System.currentTimeMillis();
         state.clicks.addLast(now);
@@ -165,6 +165,8 @@ public class InteractionAnalyzer {
         if (state.clicks.size() > 50) {
             engine.flag(player, state, AnomalyType.FAST_INVENTORY, "Wykonano " + state.clicks.size() + " kliknięć w ekwipunku w ciągu 2 sekund");
             state.clicks.clear();
+            return true;
         }
+        return false;
     }
 }
