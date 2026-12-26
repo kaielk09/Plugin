@@ -20,7 +20,7 @@ repositories {
 dependencies {
     // Server APIs. PacketEvents remains a server-provided dependency.
     compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
-    compileOnly 'com.github.retrooper:packetevents-spigot:2.11.0'
+    compileOnly 'com.github.retrooper:packetevents-spigot:2.15.2-SNAPSHOT'
     compileOnly 'org.jetbrains:annotations:26.1.0'
     compileOnly 'org.slf4j:slf4j-api:2.0.17'
 
@@ -54,7 +54,7 @@ dependencies {
     compileOnly 'redis.clients:jedis:5.2.0'
 
     testImplementation 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
-    testImplementation 'com.github.retrooper:packetevents-spigot:2.11.0'
+    testImplementation 'com.github.retrooper:packetevents-spigot:2.15.2-SNAPSHOT'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
