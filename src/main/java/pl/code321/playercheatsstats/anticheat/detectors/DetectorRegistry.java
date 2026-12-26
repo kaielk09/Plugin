@@ -19,6 +19,42 @@ import java.util.Objects;
 public final class DetectorRegistry {
     private static final List<DetectorDefinition> DEFINITIONS = build();
 
+    private static final List<Class<?>> IMPLEMENTATIONS = List.of(
+        PacketPositionCheck.class,
+        PacketRotationCheck.class,
+        PacketRateCheck.class,
+        PacketBurstCheck.class,
+        DuplicateMovementCheck.class,
+        GroundSpoofCheck.class,
+        NoFallCheck.class,
+        FlightCheck.class,
+        MovementSpeedCheck.class,
+        VerticalMotionCheck.class,
+        CobwebSpeedCheck.class,
+        ReachCheck.class,
+        AttackRateCheck.class,
+        AttackIntervalCheck.class,
+        MultiTargetCheck.class,
+        OccludedHitCheck.class,
+        AimSnapCheck.class,
+        AimStepCheck.class,
+        AimLockCheck.class,
+        FarInteractionCheck.class,
+        InteractionRateCheck.class,
+        PlaceRateCheck.class,
+        InventoryRateCheck.class,
+        FastBreakCheck.class,
+        InvalidBreakCheck.class,
+        HiddenOreCheck.class,
+        NoSwingBreakCheck.class,
+        ScaffoldPatternCheck.class,
+        FastTotemCheck.class,
+        PacketOrderCheck.class
+    );
+
+    public static List<Class<?>> implementations() { return IMPLEMENTATIONS; }
+    public static int implementationCount() { return IMPLEMENTATIONS.size(); }
+
     private DetectorRegistry() {}
 
     public static List<DetectorDefinition> all() {
