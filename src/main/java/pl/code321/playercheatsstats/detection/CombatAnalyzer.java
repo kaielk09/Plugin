@@ -143,7 +143,6 @@ public class CombatAnalyzer {
                         "Co najmniej 2 zarejestrowane trafienia w tego samego celu bez linii widzenia w 5 s; sprawdź ping i geometrię bloków");
                 state.occludedHits.clear();
                 state.occludedTarget = null;
-                return true;
             }
         }
 
