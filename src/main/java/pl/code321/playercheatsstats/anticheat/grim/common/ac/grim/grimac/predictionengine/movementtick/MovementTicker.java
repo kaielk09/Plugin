@@ -34,7 +34,6 @@ import com.github.retrooper.packetevents.protocol.potion.PotionTypes;
 import com.github.retrooper.packetevents.protocol.world.states.defaulttags.BlockTags;
 import com.github.retrooper.packetevents.protocol.world.states.type.StateType;
 import com.github.retrooper.packetevents.util.Vector3d;
-import com.viaversion.viaversion.api.Via;
 import lombok.RequiredArgsConstructor;
 
 import java.util.ArrayList;
