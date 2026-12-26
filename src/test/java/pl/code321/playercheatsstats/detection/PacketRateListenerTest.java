@@ -32,8 +32,9 @@ class PacketRateListenerTest {
 
     @Test
     void packetRateThresholdIsConservative() {
+        assertTrue(PacketRateListener.isRateSuspicious(24));
         assertTrue(PacketRateListener.isRateSuspicious(40));
-        assertFalse(PacketRateListener.isRateSuspicious(39));
+        assertFalse(PacketRateListener.isRateSuspicious(23));
         assertFalse(PacketRateListener.isRateSuspicious(20));
     }
 }
