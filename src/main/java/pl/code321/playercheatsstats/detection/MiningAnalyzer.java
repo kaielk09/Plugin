@@ -21,7 +21,7 @@ public class MiningAnalyzer {
 
     public void startDig(Player player, Block block, boolean instaBreak) {
         PlayerState state = engine.state(player);
-        if (state == null) return;
+        if (state == null) return false;
         float speed = block.getBreakSpeed(player);
         state.digBlock = block.getLocation();
         state.digStart = System.currentTimeMillis();
@@ -40,7 +40,7 @@ public class MiningAnalyzer {
         }
     }
 
-    public void breakBlock(Player player, Block block) {
+    public boolean breakBlock(Player player, Block block) {
         PlayerState state = engine.state(player);
         if (state == null) return;
         state.minuteBreaks++;
@@ -54,9 +54,10 @@ public class MiningAnalyzer {
         state.digInstant = false;
         state.digMaterial = null;
 
-        if (player.getGameMode() != GameMode.SURVIVAL || !engine.enabled(Category.MINING)) return;
+        if (player.getGameMode() != GameMode.SURVIVAL || !engine.enabled(Category.MINING)) return false;
         state.observe(Category.MINING);
 
+        boolean blockBreak = false;
         if (matching && !instant && expectedTicks >= 8) {
             long taken = Math.max(0, System.currentTimeMillis() - started);
             long expected = expectedTicks * 50L;
@@ -68,11 +69,13 @@ public class MiningAnalyzer {
                 engine.flag(player, state, AnomalyType.FAST_BREAK, String.format(Locale.ROOT,
                         "%sBlok: %s; czas zniszczenia: %d ms; oszacowany czas z serwerowego break speed: %d ms; ping: %d ms; próg: %d ms",
                         prefix, material, taken, expected, player.getPing(), threshold));
+                // Only cancel the extreme, near-instant case; weaker timing anomalies remain evidence.
+                blockBreak = extreme;
             }
         }
 
         String type = block.getType().name();
-        if (block.getY() > 50 && !type.equals("ANCIENT_DEBRIS")) return;
+        if (block.getY() > 50 && !type.equals("ANCIENT_DEBRIS")) return blockBreak;
         if (type.equals("STONE") || type.equals("DEEPSLATE") || type.equals("NETHERRACK") || type.equals("TUFF")) {
             state.minedStone++;
         } else if ((type.endsWith("DIAMOND_ORE") || type.equals("ANCIENT_DEBRIS")) && hidden(block)) {
@@ -87,6 +90,7 @@ public class MiningAnalyzer {
             state.minedStone = 0;
             state.hiddenOres = 0;
         }
+        return blockBreak;
     }
 
     static boolean isExtremeFastBreak(int expectedTicks, long elapsedMillis, int ping) {
