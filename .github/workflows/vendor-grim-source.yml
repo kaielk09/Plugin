@@ -45,7 +45,7 @@ jobs:
           cp -a "$GRIM_DIR/common/src/main/java/." "$ROOT/grim/common/"
           cp -a "$GRIM_DIR/bukkit/src/main/java/." "$ROOT/grim/bukkit/"
           cp -a "$GRIMAPI_DIR/src/main/java/." "$ROOT/grimapi/"
-          for module in grim-internal grim-internal-shims grim-bukkit-internal; do
+          for module in grim-internal grim-bukkit-internal; do
             if [ -d "$GRIMAPI_DIR/$module/src/main/java" ]; then
               mkdir -p "$ROOT/grimapi/$module"
               cp -a "$GRIMAPI_DIR/$module/src/main/java/." "$ROOT/grimapi/$module/"
@@ -54,7 +54,7 @@ jobs:
           mkdir -p "$RES/grim/common" "$RES/grim/bukkit" "$RES/grimapi"
           if [ -d "$GRIM_DIR/common/src/main/resources" ]; then cp -a "$GRIM_DIR/common/src/main/resources/." "$RES/grim/common/"; fi
           if [ -d "$GRIM_DIR/bukkit/src/main/resources" ]; then cp -a "$GRIM_DIR/bukkit/src/main/resources/." "$RES/grim/bukkit/"; fi
-          for module in . grim-internal grim-internal-shims grim-bukkit-internal; do
+          for module in . grim-internal grim-bukkit-internal; do
             if [ "$module" = "." ]; then base="$GRIMAPI_DIR"; dest="$RES/grimapi"; else base="$GRIMAPI_DIR/$module"; dest="$RES/grimapi/$module"; fi
             if [ -d "$base/src/main/resources" ]; then mkdir -p "$dest"; cp -a "$base/src/main/resources/." "$dest/"; fi
           done
