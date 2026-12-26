@@ -37,6 +37,7 @@ public class CombatAnalyzer {
         if (state.swings.size() > maxCps * 3 && now - state.lastAttack < 3000) {
             engine.flag(player, state, AnomalyType.HIGH_ATTACK_RATE,
                     "Wykryto " + state.swings.size() + " kliknięć ataku w ciągu 3 sekund");
+            state.blockAttacksUntil = now + 1000L;
             state.swings.clear();
         }
     }
@@ -45,6 +46,7 @@ public class CombatAnalyzer {
         PlayerState state = engine.state(player);
         if (state == null) return false;
         long now = System.currentTimeMillis();
+        if (now < state.blockAttacksUntil) return true;
         state.minuteAttacks++;
         engine.aim().attack(player, state, target, now);
         if (!engine.enabled(Category.COMBAT)) return false;
@@ -71,6 +73,8 @@ public class CombatAnalyzer {
                 engine.flag(player, state, AnomalyType.MULTI_TARGET,
                         "Trafienia w " + state.recentTargets.size() + " różnych graczy w czasie krótszym niż 100 ms");
                 state.recentTargets.clear();
+                state.blockAttacksUntil = now + 1000L;
+                return true;
             }
         }
 
@@ -143,6 +147,7 @@ public class CombatAnalyzer {
                         "Co najmniej 2 zarejestrowane trafienia w tego samego celu bez linii widzenia w 5 s; sprawdź ping i geometrię bloków");
                 state.occludedHits.clear();
                 state.occludedTarget = null;
+                return true;
             }
         }
 
