@@ -4,7 +4,6 @@ import ac.grim.grimac.GrimAPI;
 import ac.grim.grimac.GrimExternalAPI;
 import ac.grim.grimac.api.GrimAPIProvider;
 import ac.grim.grimac.api.GrimAbstractAPI;
-import ac.grim.grimac.api.event.EventBus;
 import ac.grim.grimac.api.plugin.GrimPlugin;
 import ac.grim.grimac.internal.platform.bukkit.resolver.BukkitResolverRegistrar;
 import ac.grim.grimac.manager.init.Initable;
@@ -15,6 +14,7 @@ import ac.grim.grimac.platform.api.PlatformServer;
 import ac.grim.grimac.platform.api.command.CommandService;
 import ac.grim.grimac.platform.api.manager.ItemResetHandler;
 import ac.grim.grimac.platform.api.manager.MessagePlaceHolderManager;
+import ac.grim.grimac.platform.api.manager.PermissionRegistrationManager;
 import ac.grim.grimac.platform.api.manager.PlatformPluginManager;
 import ac.grim.grimac.platform.api.player.PlatformPlayerFactory;
 import ac.grim.grimac.platform.api.scheduler.PlatformScheduler;
@@ -31,138 +31,81 @@ import ac.grim.grimac.platform.bukkit.sender.BukkitSenderFactory;
 import ac.grim.grimac.utils.lazy.LazyHolder;
 import com.github.retrooper.packetevents.PacketEventsAPI;
 import io.github.retrooper.packetevents.factory.spigot.SpigotPacketEventsBuilder;
-import lombok.Getter;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
-public final class GrimACBukkitLoaderPlugin extends JavaPlugin implements PlatformLoader {
-    public static GrimACBukkitLoaderPlugin LOADER;
+import java.util.Objects;
 
+/**
+ * Embedded Grim platform adapter. Grim is hosted by PlayerCHEATSStats itself;
+ * this is deliberately not a second Bukkit JavaPlugin and registers no Grim commands.
+ */
+public final class GrimACBukkitLoaderPlugin implements PlatformLoader {
+    /** Host plugin used by Bukkit-only Grim adapters. */
+    public static JavaPlugin LOADER;
+
+    private final JavaPlugin hostPlugin;
     private final LazyHolder<PlatformScheduler> scheduler = LazyHolder.simple(this::createScheduler);
-    private final LazyHolder<PacketEventsAPI<?>> packetEvents = LazyHolder.simple(() -> SpigotPacketEventsBuilder.build(this));
+    private final LazyHolder<PacketEventsAPI<?>> packetEvents =
+            LazyHolder.simple(() -> SpigotPacketEventsBuilder.build(hostPlugin));
     private final LazyHolder<BukkitSenderFactory> senderFactory = LazyHolder.simple(BukkitSenderFactory::new);
     private final LazyHolder<ItemResetHandler> itemResetHandler = LazyHolder.simple(BukkitItemResetHandler::new);
 
-    @Getter private final PlatformPlayerFactory platformPlayerFactory = new BukkitPlatformPlayerFactory();
-    @Getter private final PlatformPluginManager pluginManager = new BukkitPlatformPluginManager();
-    @Getter private final GrimPlugin plugin;
-    @Getter private final PlatformServer platformServer = new BukkitPlatformServer();
-    @Getter private final MessagePlaceHolderManager messagePlaceHolderManager = new BukkitMessagePlaceHolderManager();
-    @Getter private final BukkitPermissionRegistrationManager permissionManager = new BukkitPermissionRegistrationManager();
+    private final PlatformPlayerFactory platformPlayerFactory = new BukkitPlatformPlayerFactory();
+    private final PlatformPluginManager pluginManager = new BukkitPlatformPluginManager();
+    private final PlatformServer platformServer = new BukkitPlatformServer();
+    private final MessagePlaceHolderManager messagePlaceHolderManager = new BukkitMessagePlaceHolderManager();
+    private final BukkitPermissionRegistrationManager permissionManager = new BukkitPermissionRegistrationManager();
+    private final GrimPlugin plugin;
 
-    public GrimACBukkitLoaderPlugin() {
+    public GrimACBukkitLoaderPlugin(JavaPlugin hostPlugin) {
+        this.hostPlugin = Objects.requireNonNull(hostPlugin, "hostPlugin");
+        LOADER = hostPlugin;
         BukkitResolverRegistrar registrar = new BukkitResolverRegistrar();
         registrar.registerAll(GrimAPI.INSTANCE.getExtensionManager());
-        this.plugin = registrar.resolvePlugin(this);
+        this.plugin = registrar.resolvePlugin(hostPlugin);
     }
 
-    @Override
-    public void onLoad() {
-        LOADER = this;
-        GrimAPI.INSTANCE.load(this, this.getBukkitInitTasks());
+    public void load() {
+        Initable[] tasks = { new ExemptOnlinePlayersOnReload(), new BukkitTickEndEvent() };
+        GrimAPI.INSTANCE.load(this, tasks);
     }
 
-    private Initable[] getBukkitInitTasks() {
-        return new Initable[] {
-                new ExemptOnlinePlayersOnReload(),
-                new BukkitTickEndEvent()
-        };
-    }
-
-    @Override
-    public void onEnable() {
+    public void start() {
         GrimAPI.INSTANCE.start();
     }
 
-    @Override
-    public void onDisable() {
+    public void stop() {
         GrimAPI.INSTANCE.stop();
     }
 
-    @Override
-    public PlatformScheduler getScheduler() {
-        return scheduler.get();
-    }
+    @Override public PlatformScheduler getScheduler() { return scheduler.get(); }
+    @Override public PlatformPlayerFactory getPlatformPlayerFactory() { return platformPlayerFactory; }
+    @Override public PacketEventsAPI<?> getPacketEvents() { return packetEvents.get(); }
+    @Override public ItemResetHandler getItemResetHandler() { return itemResetHandler.get(); }
+
+    /** Grim's independent command tree is intentionally unavailable. */
+    @Override public CommandService getCommandService() { return () -> {}; }
+
+    @Override public SenderFactory<CommandSender> getSenderFactory() { return senderFactory.get(); }
+    @Override public GrimPlugin getPlugin() { return plugin; }
+    @Override public PlatformPluginManager getPluginManager() { return pluginManager; }
+    @Override public PlatformServer getPlatformServer() { return platformServer; }
+    @Override public MessagePlaceHolderManager getMessagePlaceHolderManager() { return messagePlaceHolderManager; }
+    @Override public PermissionRegistrationManager getPermissionManager() { return permissionManager; }
 
     @Override
-    public PacketEventsAPI<?> getPacketEvents() {
-        return packetEvents.get();
-    }
-
-    @Override
-    public ItemResetHandler getItemResetHandler() {
-        return itemResetHandler.get();
-    }
-
-    @Override
-    public CommandService getCommandService() {
-        // The parent plugin exposes its own /pcs commands and GUI.
-        // Grim's standalone command tree is intentionally disabled.
-        return () -> {};
-    }
-
-    @Override
-    public SenderFactory<CommandSender> getSenderFactory() {
-        return senderFactory.get();
-    }
-
-    @Override
-    @SuppressWarnings("removal")
     public void registerAPIService() {
-        final GrimExternalAPI externalAPI = GrimAPI.INSTANCE.getExternalAPI();
-        final EventBus eventBus = externalAPI.getEventBus();
-        final ac.grim.grimac.api.plugin.GrimPlugin plugin = GrimAPI.INSTANCE.getGrimPlugin();
-
-        // Bridge Grim events → legacy Bukkit Event API so pre-1.3 plugins that
-        // listened for ac.grim.grimac.api.events.* Bukkit events keep working.
-        // Typed channel subscriptions here are plugin-bound so they go away if
-        // GrimAC itself is disabled.
-
-        eventBus.get(ac.grim.grimac.api.event.events.GrimJoinEvent.class).onJoin(plugin, (user) -> {
-            Bukkit.getPluginManager().callEvent(new ac.grim.grimac.api.events.GrimJoinEvent(user));
-        });
-
-        eventBus.get(ac.grim.grimac.api.event.events.GrimQuitEvent.class).onQuit(plugin, (user) -> {
-            Bukkit.getPluginManager().callEvent(new ac.grim.grimac.api.events.GrimQuitEvent(user));
-        });
-
-        eventBus.get(ac.grim.grimac.api.event.events.GrimReloadEvent.class).onReload(plugin, (success) -> {
-            Bukkit.getPluginManager().callEvent(new ac.grim.grimac.api.events.GrimReloadEvent(success));
-        });
-
-        eventBus.subscribe(plugin, ac.grim.grimac.api.event.events.FlagEvent.class, event -> {
-            ac.grim.grimac.api.events.FlagEvent bukkitEvent =
-                    new ac.grim.grimac.api.events.FlagEvent(event.getUser(), event.getCheck(), event::getVerbose);
-            Bukkit.getPluginManager().callEvent(bukkitEvent);
-            event.setCancelled(event.isCancelled() || bukkitEvent.isCancelled());
-        }, 0, false, GrimACBukkitLoaderPlugin.class);
-
-        eventBus.get(ac.grim.grimac.api.event.events.CommandExecuteEvent.class).onCommandExecuteSupplier(plugin, (user, check, verbose, command, cancelled) -> {
-            ac.grim.grimac.api.events.CommandExecuteEvent bukkitEvent =
-                    new ac.grim.grimac.api.events.CommandExecuteEvent(user, check, verbose, command);
-            Bukkit.getPluginManager().callEvent(bukkitEvent);
-            return cancelled || bukkitEvent.isCancelled();
-        });
-
-        eventBus.get(ac.grim.grimac.api.event.events.CompletePredictionEvent.class).onCompletePrediction(plugin, (user, check, offset, cancelled) -> {
-            // Legacy Bukkit event has a verbose field that the new channel event does not; pass empty.
-            ac.grim.grimac.api.events.CompletePredictionEvent bukkitEvent =
-                    new ac.grim.grimac.api.events.CompletePredictionEvent(user, check, "", offset);
-            Bukkit.getPluginManager().callEvent(bukkitEvent);
-            return cancelled || bukkitEvent.isCancelled();
-        });
-
+        GrimExternalAPI externalAPI = GrimAPI.INSTANCE.getExternalAPI();
         GrimAPIProvider.init(externalAPI);
-        Bukkit.getServicesManager().register(GrimAbstractAPI.class, externalAPI, this, ServicePriority.Normal);
+        Bukkit.getServicesManager().register(GrimAbstractAPI.class, externalAPI, hostPlugin, ServicePriority.Normal);
     }
 
     private PlatformScheduler createScheduler() {
-        return GrimAPI.INSTANCE.getPlatform() == Platform.FOLIA ? new FoliaPlatformScheduler() : new BukkitPlatformScheduler();
-    }
-
-    public BukkitSenderFactory getBukkitSenderFactory() {
-        return senderFactory.get();
+        return GrimAPI.INSTANCE.getPlatform() == Platform.FOLIA
+                ? new FoliaPlatformScheduler()
+                : new BukkitPlatformScheduler();
     }
 }
