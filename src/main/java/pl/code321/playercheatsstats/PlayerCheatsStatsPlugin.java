@@ -192,6 +192,10 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         stopOptionalPacketEvents();
+        if (grimDetectionBridge != null) {
+            grimDetectionBridge.stop();
+            grimDetectionBridge = null;
+        }
         if (grimStarted && grimLoader != null) {
             try {
                 grimLoader.stop();
