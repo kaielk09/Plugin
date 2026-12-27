@@ -141,6 +141,64 @@ public class DetectionEngine {
                 });
     }
 
+    /**
+     * Receives native Grim flags and stores them in the same evidence/replay pipeline
+     * used by the PlayerCHEATSStats detection panel. This method never punishes.
+     */
+    public void recordGrimFlag(UUID uuid, String checkName, String stableKey,
+                               boolean experimental, double violations, String verbose) {
+        Runnable store = () -> {
+            if (!plugin.isEnabled()) return;
+            long now = System.currentTimeMillis();
+            AnomalyType type = classifyGrimCheck(checkName, stableKey);
+            String key = stableKey == null || stableKey.isBlank() ? checkName : stableKey;
+            String context = "Silnik: Grim AC; check: " + safe(checkName)
+                    + "; stable key: " + safe(key)
+                    + "; VL: " + String.format(Locale.ROOT, "%.1f", violations)
+                    + (experimental ? "; check eksperymentalny" : "")
+                    + (verbose == null || verbose.isBlank() ? "" : "; szczegóły: " + verbose);
+            Player online = Bukkit.getPlayer(uuid);
+            if (online != null) {
+                replays.capture(uuid, "GRIM_" + safe(key), context, now);
+            }
+            double quality = experimental ? 0.48 : 0.82;
+            evidence.record(uuid, type, key, quality, context, now)
+                    .thenAccept(accepted -> {
+                        if (Boolean.TRUE.equals(accepted) && plugin.isEnabled()) {
+                            anticheat.evaluate(players, uuid);
+                        }
+                    });
+        };
+        if (Bukkit.isPrimaryThread()) store.run();
+        else Bukkit.getScheduler().runTask(plugin, store);
+    }
+
+    private static AnomalyType classifyGrimCheck(String checkName, String stableKey) {
+        String value = (safe(checkName) + " " + safe(stableKey)).toLowerCase(Locale.ROOT);
+        if (containsAny(value, "reach", "hitbox", "killaura", "attack", "combat",
+                "interacttarget", "interactcursor", "faststab", "selfinteract")) {
+            return AnomalyType.GRIM_COMBAT;
+        }
+        if (value.contains("aim")) return AnomalyType.GRIM_AIM;
+        if (containsAny(value, "fastbreak", "break", "mining", "dig")) return AnomalyType.GRIM_MINING;
+        if (containsAny(value, "place", "scaffold", "inventory", "interact")) return AnomalyType.GRIM_INTERACTION;
+        if (containsAny(value, "movement", "speed", "fly", "flight", "elytra", "timer",
+                "ground", "fall", "vehicle", "velocity", "sprint", "slow", "phase",
+                "step", "knockback", "prediction", "wall")) {
+            return AnomalyType.GRIM_MOVEMENT;
+        }
+        return AnomalyType.GRIM_MISC;
+    }
+
+    private static boolean containsAny(String value, String... fragments) {
+        for (String fragment : fragments) if (value.contains(fragment)) return true;
+        return false;
+    }
+
+    private static String safe(String value) {
+        return value == null || value.isBlank() ? "unknown" : value.replace(';', ',').replaceAll("[\\r\\n]", " ");
+    }
+
     public void recordAiEvent(Player player, AIAnalyzer.EventType type, long timestamp) {
         if (player != null) replays.recordAiEvent(player.getUniqueId(), type, timestamp);
     }
