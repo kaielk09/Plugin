@@ -4,6 +4,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 import pl.code321.playercheatsstats.alt.AltAccountManager;
 import pl.code321.playercheatsstats.anticheat.AnticheatManager;
+import pl.code321.playercheatsstats.anticheat.GrimDetectionBridge;
+import ac.grim.grimac.platform.bukkit.GrimACBukkitLoaderPlugin;
 import pl.code321.playercheatsstats.api.ApiManager;
 import pl.code321.playercheatsstats.baseline.BaselineManager;
 import pl.code321.playercheatsstats.command.PcsCommand;
@@ -30,11 +32,31 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
     private ReplayManager replays;
     private ReportManager reports;
     private AnticheatManager anticheat;
-    // Kept as Object so the plugin can load even when optional PacketEvents is absent.
+    private GrimACBukkitLoaderPlugin grimLoader;
+    private GrimDetectionBridge grimDetectionBridge;
+    private boolean grimStarted;
+    // Kept as Object so the PacketEvents adapter can be stopped cleanly.
     private Object packetEventsBridge;
 
     @Override
+    public void onLoad() {
+        try {
+            grimLoader = new GrimACBukkitLoaderPlugin(this);
+            grimLoader.load();
+            getLogger().info("Embedded Grim AC loaded; flags will be sent to the PlayerCHEATSStats panel.");
+        } catch (Throwable error) {
+            grimLoader = null;
+            getLogger().log(Level.SEVERE,
+                    "Could not load embedded Grim AC. Check that PacketEvents is installed and compatible.", error);
+        }
+    }
+
+    @Override
     public void onEnable() {
+        if (grimLoader == null) {
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
         ConfigurationManager config = new ConfigurationManager(this);
         try {
             database = new DatabaseManager(new File(getDataFolder(), config.database().getString("file", "data.db")),
@@ -56,6 +78,17 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
 
         replays = new ReplayManager(this);
         engine = new DetectionEngine(this, config, players, evidence, new BaselineManager(database), replays, anticheat);
+        grimDetectionBridge = new GrimDetectionBridge(engine);
+        grimDetectionBridge.start();
+        try {
+            grimLoader.start();
+            grimStarted = true;
+        } catch (Throwable error) {
+            getLogger().log(Level.SEVERE, "Embedded Grim AC could not start; disabling PlayerCHEATSStats.", error);
+            getServer().getPluginManager().disablePlugin(this);
+            database.close();
+            return;
+        }
         startOptionalPacketEvents();
         gui = new GuiManager(this, config, players, engine, reports, replays);
         new ApiManager(this, players);
@@ -159,6 +192,14 @@ public class PlayerCheatsStatsPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         stopOptionalPacketEvents();
+        if (grimStarted && grimLoader != null) {
+            try {
+                grimLoader.stop();
+            } catch (Throwable error) {
+                getLogger().log(Level.WARNING, "Could not stop embedded Grim AC cleanly.", error);
+            }
+            grimStarted = false;
+        }
         if (gui != null) gui.closeAll();
         if (engine != null) engine.shutdown();
         if (replays != null) replays.shutdown();
