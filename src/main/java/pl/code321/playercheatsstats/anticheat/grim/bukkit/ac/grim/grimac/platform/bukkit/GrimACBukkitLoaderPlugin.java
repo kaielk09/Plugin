@@ -48,8 +48,7 @@ public final class GrimACBukkitLoaderPlugin implements PlatformLoader {
 
     private final JavaPlugin hostPlugin;
     private final LazyHolder<PlatformScheduler> scheduler = LazyHolder.simple(this::createScheduler);
-    private final LazyHolder<PacketEventsAPI<?>> packetEvents =
-            LazyHolder.simple(() -> SpigotPacketEventsBuilder.build(hostPlugin));
+    private final LazyHolder<PacketEventsAPI<?>> packetEvents;
     private final LazyHolder<BukkitSenderFactory> senderFactory = LazyHolder.simple(BukkitSenderFactory::new);
     private final LazyHolder<ItemResetHandler> itemResetHandler = LazyHolder.simple(BukkitItemResetHandler::new);
 
@@ -62,6 +61,7 @@ public final class GrimACBukkitLoaderPlugin implements PlatformLoader {
 
     public GrimACBukkitLoaderPlugin(JavaPlugin hostPlugin) {
         this.hostPlugin = Objects.requireNonNull(hostPlugin, "hostPlugin");
+        this.packetEvents = LazyHolder.simple(() -> SpigotPacketEventsBuilder.build(this.hostPlugin));
         LOADER = hostPlugin;
         BukkitResolverRegistrar registrar = new BukkitResolverRegistrar();
         registrar.registerAll(GrimAPI.INSTANCE.getExtensionManager());
