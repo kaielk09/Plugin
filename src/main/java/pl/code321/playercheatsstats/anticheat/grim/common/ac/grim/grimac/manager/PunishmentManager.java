@@ -10,6 +10,10 @@ import ac.grim.grimac.api.config.ConfigReloadable;
  * All automatic bans are owned by PlayerCHEATSStats AnticheatManager.
  */
 public final class PunishmentManager implements ConfigReloadable {
+    public PunishmentManager(ac.grim.grimac.player.GrimPlayer ignored) {
+        // Keep GrimPlayer's expected adapter contract without owning enforcement.
+    }
+
     @Override
     public void reload(ConfigManager config) {
         // Intentionally empty: never enable/disable checks or apply punishments here.
