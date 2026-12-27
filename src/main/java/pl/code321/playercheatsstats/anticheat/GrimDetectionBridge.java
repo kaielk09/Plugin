@@ -49,6 +49,7 @@ public final class GrimDetectionBridge {
                     check.getStableKey(),
                     check.isExperimental(),
                     check.getViolations() + 1.0,
+                    check.getSetbackVL(),
                     detail
             );
         }
