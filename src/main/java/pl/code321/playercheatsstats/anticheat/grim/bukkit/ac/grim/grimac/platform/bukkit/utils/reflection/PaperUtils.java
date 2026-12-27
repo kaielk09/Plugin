@@ -3,6 +3,7 @@ package ac.grim.grimac.platform.bukkit.utils.reflection;
 import ac.grim.grimac.platform.bukkit.GrimACBukkitLoaderPlugin;
 import ac.grim.grimac.utils.anticheat.LogUtil;
 import ac.grim.grimac.utils.reflection.ReflectionUtils;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.Event;
@@ -25,8 +26,8 @@ public class PaperUtils {
     @SuppressWarnings("unchecked")
     public static boolean registerTickEndEvent(Listener listener, Runnable runnable) {
         try {
-            if (!HAS_TICK_END_EVENT) return false;
-            GrimACBukkitLoaderPlugin.LOADER.getServer().getPluginManager().registerEvent(
+            if (!HAS_TICK_END_EVENT || GrimACBukkitLoaderPlugin.LOADER == null) return false;
+            Bukkit.getPluginManager().registerEvent(
                     (Class<? extends Event>) SERVER_TICK_END_EVENT_CLASS,
                     listener,
                     EventPriority.NORMAL,
