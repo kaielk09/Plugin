@@ -1,41 +1,32 @@
 package ac.grim.grimac.manager;
 
-import ac.grim.grimac.api.AbstractCheck;
 import ac.grim.grimac.api.config.ConfigManager;
 import ac.grim.grimac.api.config.ConfigReloadable;
-import ac.grim.grimac.checks.Check;
-import ac.grim.grimac.player.GrimPlayer;
 
 /**
- * Detection-only adapter for PlayerCHEATSStats.
- *
- * Grim's upstream punishment groups, chat alerts, webhooks and console command
- * execution are deliberately disabled. Every normal check remains enabled and
- * its flags are forwarded through Grim's FlagEvent channel to the PCS panel.
+ * No-op punishment adapter for the embedded detection-only Grim engine.
+ * Check enablement, violation levels and setback thresholds remain controlled
+ * by Grim's normal per-check configuration and Check implementation.
+ * All automatic bans are owned by PlayerCHEATSStats AnticheatManager.
  */
-public class PunishmentManager implements ConfigReloadable {
-    private final GrimPlayer player;
-
-    public PunishmentManager(GrimPlayer player) {
-        this.player = player;
-    }
-
+public final class PunishmentManager implements ConfigReloadable {
     @Override
     public void reload(ConfigManager config) {
-        for (AbstractCheck check : player.getChecks()) {
-            check.setEnabled(true);
-        }
+        // Intentionally empty: never enable/disable checks or apply punishments here.
     }
 
-    public boolean handleAlert(GrimPlayer player, String verbose, Check check) {
+    public boolean handleAlert(ac.grim.grimac.player.GrimPlayer player, String verbose,
+                               ac.grim.grimac.checks.Check check) {
         return false;
     }
 
-    public boolean handleAlert(GrimPlayer player, java.util.function.Supplier<String> verbose, Check check) {
+    public boolean handleAlert(ac.grim.grimac.player.GrimPlayer player,
+                               java.util.function.Supplier<String> verbose,
+                               ac.grim.grimac.checks.Check check) {
         return false;
     }
 
-    public void handleViolation(Check check) {
-        // Punishment counters belong exclusively to PlayerCHEATSStats AntiCheat.
+    public void handleViolation(ac.grim.grimac.checks.Check check) {
+        // Punishment counters belong exclusively to PlayerCHEATSStats.
     }
 }
