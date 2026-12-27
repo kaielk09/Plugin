@@ -157,12 +157,9 @@ public class DetectionEngine {
                 playerState.minuteDirty = true;
             }
             String key = stableKey == null || stableKey.isBlank() ? checkName : stableKey;
-            String context = "Silnik: Grim AC; check: " + safe(checkName)
-                    + "; stable key: " + safe(key)
-                    + "; VL: " + String.format(Locale.ROOT, "%.1f", violations)
-                    + "; setback VL: " + (Double.isFinite(setbackVL)
-                        ? String.format(Locale.ROOT, "%.1f", setbackVL) : "wyłączony")
-                    + (experimental ? "; check eksperymentalny" : "")
+            String context = "Silnik: Grim AC; wykrycie: " + grimCheckLabel(checkName)
+                    + " (" + safe(key) + ")"
+                    + (experimental ? "; kontrola eksperymentalna" : "")
                     + (verbose == null || verbose.isBlank() ? "" : "; szczegóły: " + verbose);
             Player online = Bukkit.getPlayer(uuid);
             if (online != null) {
@@ -199,6 +196,21 @@ public class DetectionEngine {
             return AnomalyType.GRIM_MOVEMENT;
         }
         return AnomalyType.GRIM_MISC;
+    }
+
+    private static String grimCheckLabel(String checkName) {
+        String value = safe(checkName).toLowerCase(Locale.ROOT);
+        if (containsAny(value, "nofall", "groundspoof")) return "Nieprawidłowa reakcja na upadek";
+        if (containsAny(value, "reach", "hitbox", "interacttarget")) return "Nieprawidłowy zasięg lub hitbox ataku";
+        if (containsAny(value, "killaura", "faststab", "multitarget")) return "Podejrzany wzorzec ataków";
+        if (containsAny(value, "aim", "rotation")) return "Nienaturalny ruch celownika";
+        if (containsAny(value, "flight", "flying", "vehicle", "elytra")) return "Nieprawidłowy ruch lub lot";
+        if (containsAny(value, "speed", "timer", "noslow", "prediction")) return "Nieprawidłowa prędkość lub fizyka ruchu";
+        if (containsAny(value, "fastbreak", "break", "dig")) return "Nieprawidłowe niszczenie bloków";
+        if (containsAny(value, "scaffold", "place")) return "Podejrzane stawianie bloków";
+        if (containsAny(value, "badpackets", "packet", "transaction", "post")) return "Nieprawidłowa kolejność pakietów";
+        if (containsAny(value, "inventory", "interact")) return "Nieprawidłowa interakcja";
+        return "Podejrzane zachowanie klienta";
     }
 
     private static boolean containsAny(String value, String... fragments) {
