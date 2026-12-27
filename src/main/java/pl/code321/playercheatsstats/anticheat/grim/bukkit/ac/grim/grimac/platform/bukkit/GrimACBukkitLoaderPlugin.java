@@ -5,6 +5,7 @@ import ac.grim.grimac.GrimExternalAPI;
 import ac.grim.grimac.api.GrimAPIProvider;
 import ac.grim.grimac.api.GrimAbstractAPI;
 import ac.grim.grimac.api.plugin.GrimPlugin;
+import ac.grim.grimac.api.plugin.BasicGrimPlugin;
 import ac.grim.grimac.internal.platform.bukkit.resolver.BukkitResolverRegistrar;
 import ac.grim.grimac.manager.init.Initable;
 import ac.grim.grimac.manager.init.start.ExemptOnlinePlayersOnReload;
@@ -65,7 +66,14 @@ public final class GrimACBukkitLoaderPlugin implements PlatformLoader {
         LOADER = hostPlugin;
         BukkitResolverRegistrar registrar = new BukkitResolverRegistrar();
         registrar.registerAll(GrimAPI.INSTANCE.getExtensionManager());
-        this.plugin = registrar.resolvePlugin(hostPlugin);
+        var description = hostPlugin.getDescription();
+        this.plugin = new BasicGrimPlugin(
+                hostPlugin.getLogger(),
+                new java.io.File(hostPlugin.getDataFolder(), "grim-engine"),
+                description.getVersion(),
+                description.getDescription(),
+                description.getAuthors()
+        );
     }
 
     public void load() {
