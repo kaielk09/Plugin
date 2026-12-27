@@ -35,6 +35,28 @@ class AnticheatDecisionPolicyTest {
     }
 
     @Test
+    void confirmedGrimSetbackThresholdQualifiesImmediately() {
+        long now = System.currentTimeMillis();
+        ProfileData profile = profile(now, List.of(
+                new Evidence(0, PLAYER, now - 100, AnomalyType.GRIM_MOVEMENT,
+                        AnomalyType.GRIM_MOVEMENT.severity(), 0.99,
+                        "Grim AC; setback VL reached", 0)));
+
+        assertTrue(AnticheatDecisionPolicy.qualifies(profile, STRICT, now));
+    }
+
+    @Test
+    void ordinaryGrimFlagBelowSetbackThresholdDoesNotBypassAggregateRequirements() {
+        long now = System.currentTimeMillis();
+        ProfileData profile = profile(now, List.of(
+                new Evidence(0, PLAYER, now - 100, AnomalyType.GRIM_MOVEMENT,
+                        AnomalyType.GRIM_MOVEMENT.severity(), 0.82,
+                        "Grim AC; below setback VL", 0)));
+
+        assertFalse(AnticheatDecisionPolicy.qualifies(profile, STRICT, now));
+    }
+
+    @Test
     void movementHeuristicsCannotBypassAggregateEvidenceRequirements() {
         long now = System.currentTimeMillis();
         ProfileData profile = profile(now, List.of(
