@@ -135,29 +135,17 @@ public class Check extends GrimProcessor implements AbstractCheck {
 
     public final boolean flag(String verbose) {
         Supplier<String> alertText = constant(verbose);
-        if (recordFlag(alertText)) {
-            alert(alertText);
-            return true;
-        }
-        return false;
+        return recordFlag(alertText);
     }
 
     public final boolean flag(@NotNull Verbose.Writer verbose) {
         BinaryVerbose binary = lazyVerbose(verbose);
-        if (recordFlag(binary)) {
-            alert(binary.rendered());
-            return true;
-        }
-        return false;
+        return recordFlag(binary);
     }
 
     public final boolean flag(@NotNull Verbose.Writer verbose, @NotNull Supplier<String> alertText) {
         BinaryVerbose binary = lazyVerbose(verbose);
-        if (recordFlag(binary)) {
-            alert(memoize(Objects.requireNonNull(alertText, "alertText")));
-            return true;
-        }
-        return false;
+        return recordFlag(binary);
     }
 
     private boolean recordFlag(@NotNull Supplier<String> verbose) {
@@ -166,12 +154,10 @@ public class Check extends GrimProcessor implements AbstractCheck {
 
         if (FLAG_CHANNEL.fire(player, this, verbose)) return false;
 
-        player.punishmentManager.handleViolation(this);
         lastViolationTime = System.currentTimeMillis();
         violations++;
-        String verboseWithoutGl = verbose.get().replaceAll(" /gl .*", "");
-        GrimAPI.INSTANCE.getDataStoreLifecycle().liveWriteHooks()
-                .recordFlagFromCheck(player, this, violations, verboseWithoutGl);
+        // PlayerCHEATSStats receives the FlagEvent and stores the detection.
+        // Grim's standalone punishment and datastore pipelines are not invoked.
         return true;
     }
 
@@ -184,11 +170,9 @@ public class Check extends GrimProcessor implements AbstractCheck {
 
         if (FLAG_CHANNEL.fire(player, this, rendered)) return false;
 
-        player.punishmentManager.handleViolation(this);
         lastViolationTime = System.currentTimeMillis();
         violations++;
-        GrimAPI.INSTANCE.getDataStoreLifecycle().liveWriteHooks()
-                .recordFlagDataFromCheck(player, this, violations, verboseData);
+        // PlayerCHEATSStats receives the FlagEvent and stores the detection.
         return true;
     }
 
@@ -257,12 +241,13 @@ public class Check extends GrimProcessor implements AbstractCheck {
         super.reload(configuration);
     }
 
+    /** Grim chat/console alerts are disabled; PCS presents detections in its own panel. */
     public boolean alert(String verbose) {
-        return alert(constant(verbose));
+        return false;
     }
 
     public boolean alert(@NotNull Supplier<String> verbose) {
-        return player.punishmentManager.handleAlert(player, memoize(Objects.requireNonNull(verbose, "verbose")), this);
+        return false;
     }
 
     public boolean setbackIfAboveSetbackVL() {
