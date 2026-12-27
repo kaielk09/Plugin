@@ -52,14 +52,12 @@ public class InitManager {
                 .add(new TickRunner())
                 .add(GrimAPI.INSTANCE.getServerStall())
                 .add(new PacketLimiter())
-                .add(GrimAPI.INSTANCE.getDataStoreLifecycle())
                 .addAll(extraStartableInitables)
                 .build();
 
         initializersOnStop = ImmutableList.<StoppableInitable>builder()
                 .add(new TerminatePacketEvents())
                 .add(GrimAPI.INSTANCE.getServerStall())
-                .add(GrimAPI.INSTANCE.getDataStoreLifecycle())
                 .addAll(extraStoppableInitables)
                 .build();
     }
