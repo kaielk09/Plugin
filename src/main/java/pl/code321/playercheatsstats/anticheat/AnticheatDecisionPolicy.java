@@ -41,7 +41,7 @@ public final class AnticheatDecisionPolicy {
 
         // Never let movement/combat heuristics such as hover, ascent, reach, or
         // multi-target observations directly issue a ban. They are probabilistic.
-        if (protocolViolationsQualify(recent)) return true;
+        if (protocolViolationsQualify(recent) || grimSetbackQualifies(recent)) return true;
 
         var score = profile.score();
         if (score.score() < thresholds.overallScore()
@@ -66,6 +66,17 @@ public final class AnticheatDecisionPolicy {
             }
         }
         return qualifyingCategories >= thresholds.independentCategories();
+    }
+
+    /**
+     * Grim already applies its own setback VL to a check. Once a non-experimental
+     * check crosses that configured threshold, the flag is strong enough for an
+     * immediate PCS ban when automatic enforcement is ON. Below that threshold,
+     * normal aggregate evidence rules still apply.
+     */
+    private static boolean grimSetbackQualifies(List<Evidence> recent) {
+        return recent.stream().anyMatch(item ->
+                item.type().name().startsWith("GRIM_") && item.quality() >= 0.95);
     }
 
     private static boolean protocolViolationsQualify(List<Evidence> recent) {
