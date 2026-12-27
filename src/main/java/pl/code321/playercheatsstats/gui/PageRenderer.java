@@ -312,7 +312,12 @@ class PageRenderer {
                 List.of(e.type().name().startsWith("GRIM_") ? "&7Grim AC" : "&7PlayerCHEATSStats"));
         List<String> context = new ArrayList<>();
         String rawContext = e.context() == null || e.context().isBlank() ? t("no-context") : e.context();
-        for (String part : rawContext.split(";\\s*")) context.add("&f• " + part);
+        for (String part : rawContext.split(";\\s*")) {
+            String normalized = part.trim().toLowerCase(Locale.ROOT);
+            // Older saved Grim entries may still contain internal VL counters; never show them in PCS.
+            if (normalized.startsWith("vl:") || normalized.startsWith("setback vl:")) continue;
+            context.add("&f• " + part);
+        }
         set(menu, 22, "OAK_SIGN", accent() + "&l" + t("context", ""), context);
         int current = new pl.code321.playercheatsstats.score.SuspicionScoreManager(config.scoreSettings())
                 .impact(menu.data.evidence(), e, menu.data.score().calculatedAt());
