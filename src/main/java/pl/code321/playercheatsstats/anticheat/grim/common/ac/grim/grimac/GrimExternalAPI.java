@@ -225,10 +225,7 @@ public class GrimExternalAPI implements GrimAbstractAPI, ConfigReloadObserver, S
         // PlayerCHEATSStats owns detection presentation and enforcement.
         // First-load guard: load() calls reload() before start() runs, so this fires once with started=false before the datastore exists. Subsequent /grim reload calls see started=true and proceed (including disabled→enabled flips — DataStoreLifecycle.reload() re-evaluates builder.enabled() each time).
         if (!started) return;
-        // Hot-reload picks up backend swaps + routing + connection-pool edits without a server restart. Drains in-flight writes for shutdown-drain-timeout-ms then drops; brief mid-reload unavailability is the tradeoff.
-        if (GrimAPI.INSTANCE.getDataStoreLifecycle() != null) {
-            GrimAPI.INSTANCE.getDataStoreLifecycle().reload();
-        }
+        // Grim's standalone datastore is not part of PlayerCHEATSStats.
         // Reload checks for all players
         for (GrimPlayer player : GrimAPI.INSTANCE.getPlayerDataManager().getEntries()) {
             player.runSafely(() -> player.reload(configManager));
