@@ -244,16 +244,14 @@ class PageRenderer {
     }
 
     private void evidenceItem(Menu menu, int slot, Evidence e) {
-        Level level = level(Format.percent(e.severity()));
-        int severity = Format.percent(e.severity());
-        int quality = Format.percent(e.quality());
         int confidence = pl.code321.playercheatsstats.detection.DetectionConfidence.calculate(e, menu.data.evidence());
-        button(menu, slot, level.pane(), level.color() + "&l" + config.text("anomaly." + e.type()), List.of(
-                        t("detection-confidence", confidence, t("confidence-band." + pl.code321.playercheatsstats.detection.DetectionConfidence.band(confidence))),
-                        Format.bar(confidence, confidence >= 90 ? "&a" : confidence >= 50 ? "&e" : "&c"),
+        String confidenceColor = confidence >= 90 ? "&a" : confidence >= 50 ? "&e" : "&c";
+        String material = confidence >= 90 ? "LIME_STAINED_GLASS_PANE"
+                : confidence >= 50 ? "YELLOW_STAINED_GLASS_PANE" : "ORANGE_STAINED_GLASS_PANE";
+        button(menu, slot, material, confidenceColor + "&l" + config.text("anomaly." + e.type()), List.of(
+                        confidenceColor + "&lPewność wykrycia: " + confidence + "%",
+                        Format.bar(confidence, confidenceColor),
                         t("category", config.text("category." + e.category())),
-                        t("severity", severity),
-                        Format.bar(quality, accent()),
                         t("time", Format.date(e.time())),
                         t("not-proof"),
                         t("open")),
@@ -303,18 +301,15 @@ class PageRenderer {
         }
         set(menu, 10, "GRAY_STAINED_GLASS_PANE", "&6&l" + t("evidence-detail"),
                 List.of(t("detail-subtitle")));
-        set(menu, 13, "WRITTEN_BOOK", level(Format.percent(e.severity())).color() + "&l"
-                + config.text("anomaly." + e.type()), List.of(t("id", e.id()), t("time", Format.date(e.time())),
-                t("category", config.text("category." + e.category())), t("not-proof"), "&8" + e.uuid()));
-        set(menu, 20, "REDSTONE", level(Format.percent(e.severity())).color() + "&l" + t("severity", Format.percent(e.severity())),
-                List.of(Format.bar(Format.percent(e.severity()), level(Format.percent(e.severity())).color())));
-        set(menu, 21, "SPYGLASS", accent() + "&l" + t("quality", Format.percent(e.quality())),
-                List.of(Format.bar(Format.percent(e.quality()), accent()), t("measurement-note")));
         int confidence = pl.code321.playercheatsstats.detection.DetectionConfidence.calculate(e, menu.data.evidence());
-        String confidenceColor = confidence >= 90 ? "&a" : confidence >= 75 ? "&2" : confidence >= 50 ? "&e" : confidence >= 25 ? "&6" : "&c";
-        set(menu, 25, "EXPERIENCE_BOTTLE", confidenceColor + "&l"
-                        + t("detection-confidence", confidence, t("confidence-band." + pl.code321.playercheatsstats.detection.DetectionConfidence.band(confidence))),
+        String confidenceColor = confidence >= 90 ? "&a" : confidence >= 50 ? "&e" : "&c";
+        set(menu, 13, "WRITTEN_BOOK", confidenceColor + "&l" + config.text("anomaly." + e.type()),
+                List.of(t("id", e.id()), t("time", Format.date(e.time())),
+                        t("category", config.text("category." + e.category())), t("not-proof"), "&8" + e.uuid()));
+        set(menu, 20, "EXPERIENCE_BOTTLE", confidenceColor + "&lPewność wykrycia: " + confidence + "%",
                 List.of(Format.bar(confidence, confidenceColor), t("confidence-is-signal")));
+        set(menu, 21, "PAPER", accent() + "&lSilnik wykrywania",
+                List.of(e.type().name().startsWith("GRIM_") ? "&7Grim AC" : "&7PlayerCHEATSStats"));
         List<String> context = new ArrayList<>();
         String rawContext = e.context() == null || e.context().isBlank() ? t("no-context") : e.context();
         for (String part : rawContext.split(";\\s*")) context.add("&f• " + part);
