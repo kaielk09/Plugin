@@ -146,22 +146,33 @@ public class DetectionEngine {
      * used by the PlayerCHEATSStats detection panel. This method never punishes.
      */
     public void recordGrimFlag(UUID uuid, String checkName, String stableKey,
-                               boolean experimental, double violations, String verbose) {
+                               boolean experimental, double violations, double setbackVL, String verbose) {
         Runnable store = () -> {
             if (!plugin.isEnabled()) return;
             long now = System.currentTimeMillis();
             AnomalyType type = classifyGrimCheck(checkName, stableKey);
+            PlayerState playerState = states.get(uuid);
+            if (playerState != null) {
+                playerState.observe(type.category());
+                playerState.minuteDirty = true;
+            }
             String key = stableKey == null || stableKey.isBlank() ? checkName : stableKey;
             String context = "Silnik: Grim AC; check: " + safe(checkName)
                     + "; stable key: " + safe(key)
                     + "; VL: " + String.format(Locale.ROOT, "%.1f", violations)
+                    + "; setback VL: " + (Double.isFinite(setbackVL)
+                        ? String.format(Locale.ROOT, "%.1f", setbackVL) : "wyłączony")
                     + (experimental ? "; check eksperymentalny" : "")
                     + (verbose == null || verbose.isBlank() ? "" : "; szczegóły: " + verbose);
             Player online = Bukkit.getPlayer(uuid);
             if (online != null) {
                 replays.capture(uuid, "GRIM_" + safe(key), context, now);
             }
-            double quality = experimental ? 0.48 : 0.82;
+            // When Grim itself reaches its configured setback threshold, this is a
+            // confirmed repeated check signal. PCS may punish it immediately when ON.
+            boolean grimThresholdReached = !experimental && Double.isFinite(setbackVL)
+                    && violations > setbackVL;
+            double quality = experimental ? 0.48 : (grimThresholdReached ? 0.99 : 0.82);
             evidence.record(uuid, type, key, quality, context, now)
                     .thenAccept(accepted -> {
                         if (Boolean.TRUE.equals(accepted) && plugin.isEnabled()) {
