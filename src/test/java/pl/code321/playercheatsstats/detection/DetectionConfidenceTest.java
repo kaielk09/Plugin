@@ -15,11 +15,11 @@ class DetectionConfidenceTest {
     }
 
     @Test
-    void confidenceAlwaysStaysBetweenOneAndOneHundred() {
+    void confidenceAlwaysStaysBetweenZeroAndOneHundred() {
         Evidence low = evidence(1, 1000, 0, 0, "");
         Evidence high = evidence(2, 1000, 1, 1, "");
-        assertEquals(1, DetectionConfidence.calculate(low, List.of(low)));
-        assertEquals(99, DetectionConfidence.calculate(high, List.of(high)));
+        assertEquals(0, DetectionConfidence.calculate(low, List.of(low)));
+        assertEquals(100, DetectionConfidence.calculate(high, List.of(high)));
     }
 
     @Test
@@ -39,8 +39,8 @@ class DetectionConfidenceTest {
     }
 
     @Test
-    void bandsCoverTheWholeOneToOneHundredRange() {
-        assertEquals("VERY_LOW", DetectionConfidence.band(1));
+    void bandsCoverTheWholeZeroToOneHundredRange() {
+        assertEquals("VERY_LOW", DetectionConfidence.band(0));
         assertEquals("LOW", DetectionConfidence.band(25));
         assertEquals("MEDIUM", DetectionConfidence.band(50));
         assertEquals("HIGH", DetectionConfidence.band(75));
