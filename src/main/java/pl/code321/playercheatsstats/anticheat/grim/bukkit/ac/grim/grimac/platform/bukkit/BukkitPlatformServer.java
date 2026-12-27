@@ -4,39 +4,40 @@ import ac.grim.grimac.GrimAPI;
 import ac.grim.grimac.platform.api.Platform;
 import ac.grim.grimac.platform.api.PlatformServer;
 import ac.grim.grimac.platform.api.sender.Sender;
+import ac.grim.grimac.platform.bukkit.sender.BukkitSenderFactory;
 import io.github.retrooper.packetevents.util.SpigotReflectionUtil;
 import org.bukkit.Bukkit;
-import org.bukkit.command.CommandSender;
 
 public class BukkitPlatformServer implements PlatformServer {
+
+    private BukkitSenderFactory senderFactory() {
+        return (BukkitSenderFactory) GrimAPI.INSTANCE.getSenderFactory();
+    }
 
     @Override
     public String getPlatformImplementationString() {
         return Bukkit.getVersion();
     }
 
+    /** Grim punishment commands are disabled; PCS owns all enforcement. */
     @Override
     public void dispatchCommand(Sender sender, String command) {
-        CommandSender commandSender = GrimACBukkitLoaderPlugin.LOADER.getBukkitSenderFactory().reverse(sender);
-        Bukkit.dispatchCommand(commandSender, command);
+        // Intentionally no-op: the embedded detection engine must never execute commands.
     }
 
     @Override
     public Sender getConsoleSender() {
-        return GrimACBukkitLoaderPlugin.LOADER.getBukkitSenderFactory().map(Bukkit.getConsoleSender());
+        return senderFactory().map(Bukkit.getConsoleSender());
     }
 
     @Override
     public void registerOutgoingPluginChannel(String name) {
-        GrimACBukkitLoaderPlugin.LOADER.getServer().getMessenger().registerOutgoingPluginChannel(GrimACBukkitLoaderPlugin.LOADER, name);
+        // Proxy alert integrations are intentionally not part of the embedded engine.
     }
 
     @Override
     public double getTPS() {
-        // Folia throws UnsupportedOperationException on calling getTPS(), there is no API for getting TPS on Folia
-        if (GrimAPI.INSTANCE.getPlatform() == Platform.FOLIA) {
-            return Double.NaN;
-        }
+        if (GrimAPI.INSTANCE.getPlatform() == Platform.FOLIA) return Double.NaN;
         return SpigotReflectionUtil.getTPS();
     }
 }
