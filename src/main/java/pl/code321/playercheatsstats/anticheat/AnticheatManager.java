@@ -190,7 +190,7 @@ public final class AnticheatManager {
             case CRYSTAL_USE_BURST, ANCHOR_USE_BURST, TOTEM_BURST -> "Combat automation";
             case FAR_INTERACTION -> "Reach / interaction";
             case REGULAR_INTERACTION, BASELINE_DEVIATION, REPETITIVE_ACTIONS -> "Suspicious behavior";
-            case GRIM_MOVEMENT, GRIM_COMBAT, GRIM_AIM, GRIM_INTERACTION, GRIM_MINING, GRIM_MISC -> "Grim AC detection";
+            case GRIM_MOVEMENT, GRIM_COMBAT, GRIM_AIM, GRIM_INTERACTION, GRIM_MINING, GRIM_MISC -> "Cheat";
         };
     }
 }
