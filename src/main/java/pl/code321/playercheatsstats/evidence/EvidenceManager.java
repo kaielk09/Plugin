@@ -29,7 +29,14 @@ public class EvidenceManager {
 
     /** Returns false when the same kind of event was already counted recently. */
     public CompletableFuture<Boolean> record(UUID uuid, AnomalyType type, double quality, String context, long now) {
-        String key = uuid + ":" + type;
+        return record(uuid, type, type.name(), quality, context, now);
+    }
+
+    /** Records a detection with a source-specific cooldown key (e.g. Grim stable check key). */
+    public CompletableFuture<Boolean> record(UUID uuid, AnomalyType type, String sourceKey,
+                                             double quality, String context, long now) {
+        String normalizedSource = sourceKey == null || sourceKey.isBlank() ? type.name() : sourceKey;
+        String key = uuid + ":" + type + ":" + normalizedSource;
         java.util.concurrent.atomic.AtomicBoolean accepted = new java.util.concurrent.atomic.AtomicBoolean();
         lastRecorded.compute(key, (ignored, last) -> {
             if (last == null || now - last >= cooldownMillis) {
