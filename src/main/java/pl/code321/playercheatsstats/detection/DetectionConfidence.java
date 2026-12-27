@@ -18,7 +18,7 @@ public final class DetectionConfidence {
         double quality = clamp(target.quality());
         double severity = clamp(target.severity());
         double weighted = quality * 0.70 + severity * 0.30;
-        int confidence = 1 + (int) Math.round(weighted * 98.0);
+        int confidence = (int) Math.round(weighted * 100.0);
 
         long corroborations = all.stream()
                 .filter(other -> other != target)
@@ -30,11 +30,11 @@ public final class DetectionConfidence {
         if (target.context() != null && target.context().startsWith("[EXTREME_")) {
             return 100;
         }
-        return Math.max(1, Math.min(99, confidence));
+        return Math.max(0, Math.min(100, confidence));
     }
 
     public static String band(int confidence) {
-        int value = Math.max(1, Math.min(100, confidence));
+        int value = Math.max(0, Math.min(100, confidence));
         if (value >= 100) return "CONFIRMED_SIGNAL";
         if (value >= 90) return "VERY_HIGH";
         if (value >= 75) return "HIGH";
