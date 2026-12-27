@@ -28,6 +28,12 @@ public final class GrimDetectionBridge {
         started = true;
     }
 
+    public synchronized void stop() {
+        if (!started) return;
+        GrimAPI.INSTANCE.getEventBus().unregisterAllListeners(owner);
+        started = false;
+    }
+
     private boolean onFlag(GrimUser user, AbstractCheck check,
                            Supplier<String> verbose, boolean currentlyCancelled) {
         if (!currentlyCancelled) {
