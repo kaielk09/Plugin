@@ -16,9 +16,9 @@ import java.util.Set;
  * Deterministic punishment gate.
  *
  * Ordinary gameplay heuristics must never bypass aggregate evidence requirements.
- * Only structurally impossible movement/rotation values cancelled at the packet
- * boundary can use the protocol-violation fast path, and that path still requires
- * repeated, high-quality evidence separated in time.
+ * Confirmed Grim flags may use the fast path only after the check crosses Grim's
+ * own configured setback VL. Structurally impossible packets retain their separate
+ * repeated-evidence path.
  */
 public final class AnticheatDecisionPolicy {
     private static final long MIN_DISTINCT_PROTOCOL_SEPARATION_MS = 1_000L;
@@ -39,8 +39,8 @@ public final class AnticheatDecisionPolicy {
                 .filter(item -> item != null && item.time() >= cutoff && item.time() <= now)
                 .toList();
 
-        // Never let movement/combat heuristics such as hover, ascent, reach, or
-        // multi-target observations directly issue a ban. They are probabilistic.
+        // Probabilistic PCS heuristics still need aggregate evidence. Grim's fast
+        // path is restricted to a non-experimental check that crossed its setback VL.
         if (protocolViolationsQualify(recent) || grimSetbackQualifies(recent)) return true;
 
         var score = profile.score();
